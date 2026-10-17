@@ -663,6 +663,127 @@ mechanism and is independent of the choice.  The metabolism rework is
 designed (design doc, 2026-10-15) and paused by Steve's choice pending
 this question; building it is a day's work when wanted.
 
+### Decision (2026-10-16): the box for M4b and M5; the train is closed; the forager is the road beyond
+
+Worked through in a design session (no code written; the checks below
+were run in scratch scripts against `fb1d.py` and the M3 pair).
+
+**What was checked.**
+
+1. **A trail cannot be executed.**  The M3 pair under 300/1M noise for
+   600k rounds left A with a 315-cell trail of which 14 cells fetch as
+   live ops (`I`, `B`, `j`, `{`, and 4 brackets `!` `&`).  The source
+   is the trace: a moult cell frozen by a correction holds an odd
+   payload up to `4L+7`, and 19 of those 216 values are ops.  The 16
+   bumped-mask cells, the `1` markers and the clean-pass moult value
+   (431 at this `L`) are all NOP.  (Aside: food payloads 189 and 250
+   fetch as `A` and `B` in fb1d, so an eaten zone is not safe to
+   execute either.)  So an IP cannot walk over a trail, and a bracket
+   pair cannot span one (about one trail cell in a hundred is a bracket,
+   and a barrier in the span would empty the stack).
+2. **Every way of moving puts the trail between the IP and its copy.**
+   A copy is XOR into zeros, one cell per step with both heads present
+   (`[.>}]` with `a`/`b`, or `[>Am]` with `a` on the destination and
+   `ix` on the source), so it needs about `L+6` zeros in one piece, and
+   the only zeros a gadget has are ahead of `b`, beyond its trail.  The
+   IP reaches the copy either by walking (every cell between executes)
+   or by a bracket pair spanning the gap; both cross the trail.
+   Layouts tried and why they fail: copy ahead of `b` (the IP walks the
+   trail); a bracket chain `%`…`&` from the old block to the new (trail
+   brackets and the walls break it); `b` eating backward with the block
+   moving forward (the IP crosses only zeros, but the zeros the erase
+   returns land where `b` cannot use them, and the block can only move
+   into zeros that already exist, which is the infinite-zero cheat);
+   a reserve of zeros kept between the stomach and the trail (used up
+   by one move; the new block has none).  A move that erases the old
+   copy is otherwise zero-neutral (the `L+6` zeros reappear behind), a
+   nice accounting that does not help.
+3. **A non-counting trace was not found.**  The hazard would vanish if
+   `L` never counted.  But the dirty path's new `L` is born from a
+   fresh zero by the same closing write (`P`) that the clean path also
+   executes, so the clean path's `L` drifts by one per visit unless a
+   clean-only `Q` undoes it, and then the merge `(+)` sees `L-1`, which
+   must stay nonzero while the birth value is 1; the upward variant
+   (`P` clean-only, `Q` closing) is born at 2047 and wraps to 0 on the
+   next visit.  Several orderings were tried and all break at the merge
+   witness or at the wrap.  Not a proof; recorded so it is not retried
+   blindly.  If someone finds one, the train question reopens.
+4. **Heads cross trails, IPs do not.**  `(})` from a zero crosses a
+   nonzero stretch and stops on the next zero; `%}&` from a nonzero
+   crosses a zero stretch.  From inside a stretch of its own type a walk
+   moves exactly one cell (checked), so the sentence above, "a head can
+   traverse any tape by alternating the two walks", overstates it: a
+   head needs a cell of the opposite type at a known offset to start
+   from.  `b` can cross its own trail from the zero next to `L` or from
+   `r`; this is what makes the forager below possible.
+5. **Moving is not reproducing.**  fb1d and fb2d have a fixed number of
+   IPs; no op creates one, and a copy without an IP is dead code.
+   Reproduction in either language means recruiting an idle IP seeded
+   by the harness: a "cage", an IP bouncing between a `[` and a `]` on
+   a nonzero cell, with its heads parked at fixed offsets and its `ix`
+   on a wall-valued cell so the child can find its partner by a
+   wall-to-wall walk.  A parent copies itself around the cage and zeroes
+   the cage cell; the child's IP wakes inside the copy.  No IP crosses
+   garbage, so this is open where moving is closed.  It needs the copy
+   machinery, an eat that survives short nonzero runs (a cage is one),
+   and the gadget's long distances as data constants driven by a FOR
+   rather than unrolled `}×d` (a lookahead of `L` cells would double the
+   code).
+6. **The train is a 2D idea.**  fb2d's torus has NOP lanes that route
+   the IP around garbage (column 3 today), so a moving agent is
+   mechanically possible there and not here; but the torus is finite,
+   so the free-food cheat stays.  fb1d's own advantage is the opposite:
+   a tape that grows with seeded food as a deterministic function of
+   the address is reversible and needs no cheat, which only pays off for
+   a gadget that reaches arbitrarily far.
+
+**The decision** (settled in discussion with Steve the same day).
+
+- **Finish the 1D agent on the opposite-facing pair.**  Layout:
+
+      food ← zeros garbage L0 | sA gA rA | ~A~ ~B~ | sB gB rB | L0 garbage zeros → food
+
+  Both ends of the tape are open, the harness extends the tape with
+  seeded food at both ends (a function of the address, so reversible),
+  and the conveyor cheat is retired.  The stomachs keep the same cell
+  order, so `a`'s moves are identical in both gadgets (`a` is relative
+  to the stomach, not to the code, so the stomach may sit on either
+  side of the block); both `ix` still scan the neighbour rightward from
+  its leading wall, as in M3; only `b` walks the other way.  For that,
+  `{` and `}` become relative to a per-IP direction flag set at build
+  time (fb2d's `ix_dir` idea; a `U` op flips it if a program ever
+  needs to), so the two gadgets run cell-for-cell identical code and
+  M5's copy-over, which repairs a 2-bit error from the gadget's own
+  copy of the cell, needs no mirror map.  M4b (any-length runs) and M5
+  (copy-over) are built on this layout.  M4b's abandoned zeros in the
+  trail stay harmless, since nothing executes or walks the trail.
+- **Moving gadgets are closed** (point 1) unless someone finds a
+  non-counting trace (point 3) or forks the language so that garbage
+  fetches as NOP (a data-flag bit: payload bit 1024 set means NOP;
+  halves the opcode space and renumbers the ops).
+- **Reproduction and natural selection go to fb2d.**  Recruiting an
+  idle IP would work mechanically (point 5), but on a line a child can
+  only be placed at an end, which boxes in its parent, so a 1D family
+  is a chain fed from its two ends: a queue, not a population, and
+  selection needs room for variation to be tried in parallel.  The gate
+  in fb2d is head capture: no op lets code find its own heads relative
+  to the IP, so a copy cannot set itself up for an IP that wanders in.
+  Roads (a lane of `EEEE` keeps one head in lockstep with the IP) plus
+  head-load ops in the style of `G` for the other heads would close
+  it.  Design that first; copying, lanes and partner-finding come after.
+- **The 1D ecology experiment is the reversible soup (M6).**  Arcas et
+  al.'s primordial-soup protocol (`docs/computational-life-notes.md`)
+  on fb1d: pairs of random segments, one harness IP per pair with its
+  heads reset to the segment start each epoch as in BFF (so the
+  fixed-IP problem does not arise), self-modification and noise.  The
+  twist: an XOR copy can only go into zeros, so the soup needs a zero
+  reservoir to start, and the same five-cell copy loop `[.>}]` run
+  against an identical copy erases it back to zeros, so replication
+  and metabolism are the same instructions.  The question is whether
+  they arise together from noise.  The forager and recruitment designs
+  worked out in this session are dropped (kept in the session's
+  hand-over note, not in the plan).
+
 ## Recommended model and effort per stage
 
 Written 2026-09-25 as budget guidance: spend on the strongest model
@@ -693,8 +814,9 @@ and debug it against the tests.
 | M2 ✓ | Single gadget correcting a static partner block (no partner IP) | corrects injected 1-bit errors anywhere in the block; garbage per correction measured |
 | M3 ✓ | Dual gadgets, mutual correction, MTTF harness | MTTF curves at 100/200/300 flips per 1M, compared to fb2d narrow agent |
 | M4 ✓ | Metabolism + hunger + free-food cheat + GUI | agent runs indefinitely with free food at 200 flips per 1M; starves without it, as fb2d does |
-| M4b | Runs of any length: check for food before every consumption, no `K` (designed 2026-10-15, see `docs/fb1d-m4-metabolism-design.md`; build paused pending the open question above) | M4's tests pass with runs of random length ≥ 4; MTTF re-measured |
+| M4b | Runs of any length (designed 2026-10-15, `docs/fb1d-m4-metabolism-design.md`), on the opposite-facing pair with a per-IP `b` direction flag and a tape that grows with seeded food at both ends; conveyor retired (decision of 2026-10-16) | M4's tests pass with runs of random length ≥ 4 on the new layout; runs indefinitely at 200/1M with no cheat; MTTF re-measured |
 | M5 | 2-bit copy-over, boundary tweak if adopted, notes | MTTF gain measured; `docs/` updated |
+| M6 | Reversible primordial soup: Arcas et al.'s epoch protocol on fb1d with a zero reservoir (decision of 2026-10-16); likely needs a vectorised or C step loop | a run long enough to say whether copiers and erasers appear; results written up |
 
 M1 is mostly transplant work.  M2 is where the idioms get stress-tested
 and is the milestone most likely to change the plan.  M3 and M4 reuse
