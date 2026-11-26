@@ -215,7 +215,7 @@ all trials starve at ~387k rounds without it on a 150-cell region.
 Details and the reading of the failure causes: the M4 status section
 of `docs/fb1d-port-plan.md`.
 
-## Next: runs of any length (written 2026-10-14, design settled, not yet implemented)
+## Next: runs of any length (written 2026-10-14, design settled; implemented 2026-11-26 as M4b, `programs/fb1d-agent-m4b.py`, see the port plan's M4b status)
 
 The `K`-run convention above is the one thing in M4 that does not fit
 the longer plan (learned compressions, abstractly compressible

@@ -49,6 +49,23 @@
   2026-10-16 v0.11: per-IP b direction flag (b_dir, as fb1d.py v0.7): `{` and `}`
   move b against and along it, the op `U` (name bflip) flips it, the status line
   shows it, and the blank example's heads field accepts bdir=-1.
+  2026-10-16 v0.12 (M4c): the "outward" example, programs/fb1d-agent-m4c.py: the
+  M4 pair facing away from each other (A's stomach and fuel left of its code, A's
+  b walking left) on a tape that grows with seeded food at both ends.  Both ends
+  meet at a `~` wall at the top of the tape (heads wrap), so A's far cells are
+  drawn before address 0 with negative addresses.  "grow" (on by default) adds 60
+  cells to a side when its b comes within 45 of the end; growths are logged and
+  undone by back, so the whole run is reversible (no food button here).
+  "fold runs" (Tape panel, remembered) collapses runs of four or more identical
+  fuel cells that no head is near into one cell showing the value and the count,
+  so both gadgets, their heads and the growing ends fit on one screen.
+  2026-11-26 v0.13 (M4b): the "anylength" example, programs/fb1d-agent-m4b.py: the
+  outward pair eating food runs of any length >= 4 (random 4..12 here, the same LCG
+  sequence as the Python builder), with a check block before every consumption
+  instead of the hunger test.  Eats and corrections are counted when an IP fetches
+  the first op of an eat / dirty block (L is always 1, so the old L-based count
+  would miss them); buildOutward takes the program, the food function and these
+  marks as options.
 -->
 <style>
   :root {
@@ -104,6 +121,12 @@
   .cell.pblock { background: var(--pblock); }
   .cell.fuel { background: var(--fuel); }
   .cell.food { background: #fdebd0; }
+  .row.wrap { flex-wrap: wrap; align-content: flex-start; }   /* a fuel region: its folds reflow inside the block */
+  .row.wrap .cell { margin-bottom: 4px; }
+  .row.wrap { margin-bottom: 0; }
+  .cell.fold { width: 55px; cursor: default; border-style: dashed; }
+  .cell.fold .v { font-size: 11px; font-weight: 500; }
+  .cell.fold .lab { font-size: 8.5px; color: #666; max-width: 53px; }
   .cell .v { font-size: 15px; line-height: 22px; font-weight: 600; }
   .cell.data .v { font-size: 11px; font-weight: 500; }
   .cell .v.nm2 { font-size: 12px; letter-spacing: -0.03em; }
@@ -224,6 +247,7 @@
       <span id="noiseInfo" class="sub"></span>
       <span style="width:8px"></span>
       <button id="btnFood" hidden title="free food: when fewer than two bites of food lie ahead of b at a pass start, shift the fuel region so b is back at its first cell and refill the tail with food (fb2d's cheat; not reversible: back stops at the last refill)">food off</button>
+      <button id="btnGrow" hidden title="growing tape: at a pass start with fewer than 45 cells between b and the end of its side, 60 cells of food continuing the sequence are added to that end (reversible: back shrinks the tape again)">grow on</button>
       <span id="foodInfo" class="sub"></span>
     </div>
     <div class="status" id="status"></div>
@@ -234,6 +258,7 @@
     <div class="controls" style="margin-bottom:8px">
       <label>view <input id="viewLo" type="number" value="0" min="0"> to <input id="viewHi" type="number" value="64" min="1"></label>
       <label>per row <input id="perRow" type="number" value="32" min="8" max="64"></label>
+      <label title="collapse runs of four or more identical fuel cells with no head within two cells into one cell: value and count"><input type="checkbox" id="foldToggle"> fold runs</label>
       <span style="width:8px"></span>
       <span>selected: <b id="selAddr">none</b></span>
       <label>bit <input id="flipBit" type="number" value="5" min="0" max="15" style="width:52px"></label>
@@ -610,6 +635,7 @@ function buildDual() {
     viewLo: 0, viewHi: N, loopStops: [A.pStart, B.pStart], ipNames: ['A', 'B'],
     stomachs: [[A.s, A.g], [B.s, B.g]],
     regions: { noise: [[A.lead, A.trail], [B.lead, B.trail]], fuel: [[A.L0, A.fuelHi], [B.L0, B.fuelHi]] },
+    sides: [{ ip: 0, L0: A.L0, dir: 1 }, { ip: 1, L0: B.L0, dir: 1 }],
     note: 'M3: two copies of the gadget, two IPs.  IP0 runs A (code ' + A.code + '-' + (A.trail - 1) + ') and its ix scans B\'s block ' +
           B.lead + '-' + B.trail + '; IP1 runs B (code ' + B.code + '-' + (B.trail - 1) + ') and scans A\'s block 0-' + A.trail + '.\n' +
           'Each IP has its own stomach [s g] and garbage trail from L (' + A.L0 + ' and ' + B.L0 + ').  The IP box picks the IP that the status line,\n' +
@@ -652,6 +678,7 @@ function buildAgent(opts = {}) {
     viewLo: 0, viewHi: N, loopStops: [A.pStart, B.pStart], ipNames: ['A', 'B'],
     stomachs: [[A.s, A.g, A.r], [B.s, B.g, B.r]],
     regions: { noise: [[A.lead, A.trail], [B.lead, B.trail]], fuel: [[A.L0, A.fuelHi], [B.L0, B.fuelHi]] },
+    sides: [{ ip: 0, L0: A.L0, dir: 1 }, { ip: 1, L0: B.L0, dir: 1 }],
     food: { K, gadgets: [A, B] },
     note: 'M4: the dual pair plus metabolism.  Each stomach is [s g r] (r holds the run value during an eat); after L come ' + zeros +
           ' zeros and then food: runs of ' + K + ' identical cells (payloads 189 250 380 639, orange).  A pass costs one zero (the moult) and\n' +
@@ -660,6 +687,152 @@ function buildAgent(opts = {}) {
           'start with fewer than two runs of food ahead of b, the region shifts so b is back at its first cell and the tail is refilled.\n' +
           'Try: "one pass" ' + K + ' times and watch the first eat (b walks to the food and back); with noise on, corrections eat the zeros faster.' };
 }
+
+// ------------------------------------------------------------ the M4c agent (programs/fb1d-agent-m4c.py)
+// The M4 pair facing outward on a tape that grows at both ends:
+//   food <- zeros garbage L0 | sA gA rA | ~A~ ~B~ | sB gB rB | L0 garbage zeros -> food
+// Same code in both (a is relative to the stomach, both ix scan the partner rightward
+// as in M3); only A's b walks left (bd = -1).  Each side's fuel is the same sequence
+// outward from L0: `zeros` zeros, then runs of K food cells in rotation, as a function of
+// the distance d from L0.  Heads wrap, so "left of address 0" is the top of the tape:
+// a `~` wall (the seam) sits there, B's side ends just below it and A's far cells go
+// above it in reverse order (drawn with negative addresses).  Growth inserts 4K cells
+// at the wall (B: below it; A: just above it) when fewer than 3K lie ahead of b at a
+// pass start; the log of growths lets back shrink the tape exactly.
+const GROW_MARGIN = 3 * BITE, GROW_BY = 4 * BITE;
+const foodCell = (d, zeros, K) => d <= zeros ? 0 : encode(FOOD[Math.floor((d - zeros - 1) / K) % FOOD.length]);
+// opts.segments / opts.cell(d) / opts.marks(A, B) / opts.note let the M4b example reuse this
+// layout with its own program, food sequence and op counters (see buildAnylength).
+function buildOutward(opts = {}) {
+  const K = BITE, d = LOOKAHEAD, zeros = opts.zeros ?? 2 * K, fuel = opts.fuel ?? zeros + 4 * K;
+  const code = assemble((opts.segments || agentSegments)().map(s => s[1]).join('\n')), L = code.length;
+  const cell = opts.cell || (dd => foodCell(dd, zeros, K));
+  const A = { name: 'A', dir: -1, L0: fuel }, B = { name: 'B', dir: 1 };
+  A.s = A.L0 + 1; A.g = A.s + 1; A.r = A.s + 2; A.lead = A.r + 1; A.code = A.lead + 1; A.trail = A.code + L;
+  B.lead = A.trail + 1; B.code = B.lead + 1; B.trail = B.code + L; B.s = B.trail + 1; B.g = B.s + 1; B.r = B.s + 2; B.L0 = B.r + 1;
+  for (const g of [A, B]) g.pStart = g.code + 2;
+  const seam = B.L0 + fuel + 1, N = seam + 1;
+  const m = new FB1D(N, 2), labels = {};
+  const grow = { K, zeros, seam, extent: [fuel, fuel], gadgets: [A, B], log: [], cell };
+  const fuelIndex = (i, dd) => { const g = grow.gadgets[i]; return g.dir > 0 ? g.L0 + dd : (dd <= g.L0 ? g.L0 - dd : m.N + g.L0 - dd); };
+  for (const g of [A, B]) {
+    m.tape[g.lead] = BOUNDARY; m.tape.set(code, g.code); m.tape[g.trail] = BOUNDARY; m.tape[g.L0] = encode(1);
+    labels[g.s] = 's'; labels[g.g] = 'g'; labels[g.r] = 'r';
+  }
+  m.tape[seam] = BOUNDARY;
+  for (let i = 0; i < 2; i++) for (let dd = 1; dd <= fuel; dd++) m.tape[fuelIndex(i, dd)] = cell(dd);
+  m.ips[0] = { a: A.s, b: A.L0, ix: B.lead, p: A.pStart, bd: -1 };
+  m.ips[1] = { a: B.s, b: B.L0, ix: A.lead, p: B.pStart, bd: 1 };
+  return { m, codeEnd: B.trail + 1, codeRanges: [[A.code, A.trail - 1], [B.code, B.trail - 1]], labels,
+    viewLo: 0, viewHi: N, loopStops: [A.pStart, B.pStart], ipNames: ['A', 'B'],
+    stomachs: [[A.s, A.g, A.r], [B.s, B.g, B.r]],
+    regions: { noise: [[A.lead, A.trail], [B.lead, B.trail]], fuel: [[0, A.L0], [B.L0, seam - 1]] },
+    sides: [{ ip: 0, L0: A.L0, dir: -1 }, { ip: 1, L0: B.L0, dir: 1 }],
+    grow, marks: opts.marks ? opts.marks(A, B) : null,
+    note: opts.note || 'M4c: the M4 pair facing away from each other.  A\'s stomach [s g r] and fuel lie LEFT of its code and its b walks left ' +
+          '(its direction flag is -1); B is as in M4.  Both run the same code cell for cell; both ix scan the partner rightward.\n' +
+          'Each side: ' + zeros + ' zeros, then runs of ' + K + ' food cells (orange).  The tape is a ring: its top end, past the ~ wall at ' + seam +
+          ', is the far end of A\'s side, drawn here before address 0 with negative addresses.  "grow" (on) adds ' + GROW_BY +
+          ' cells to a side when\nfewer than ' + GROW_MARGIN + ' lie ahead of its b at a pass start, continuing the food sequence; back undoes growths too, so ' +
+          'everything is reversible and there is no conveyor.\nTry: "one pass" ' + K + ' times and watch both eats (A\'s b walks left to its food); ' +
+          'play at full speed for a minute to see the tape grow at both ends.' };
+}
+
+// ------------------------------------------------------------ the M4b agent (programs/fb1d-agent-m4b.py)
+// The M4c pair eating food runs of ANY length k >= 4: no hunger test, no fixed K.  Before
+// every move of b onto a fresh cell a check block tests whether that cell is food and, if
+// so, eats the next run: walk b to its first cell F, r = v, XOR the rest of the run to
+// zeros (stops on the next run's first cell M, w ^ v != 0; M is restored), walk back to F,
+// r = 0, b to F+1, and the flag is uncomputed from where b stands ((-) fires iff b is on
+// a zero); P then makes F+1 the new L = 1.  CHK2 (test L+2) sits in the dirty block before
+// the correction's two fresh cells, CHK (test L+1) before the moult.  An eat nets k - 2
+// zeros, so runs must be at least 4 long (1-cell runs are fatal).  L is always 1.
+const chkSegments = (n, label) => [
+  [label + ': b to L+' + n, '}'.repeat(n)], [label + ': g = 1 iff food', '%+&'], [label + ': b to L', '{'.repeat(n)],
+  [label + ' eat ?', '?'], [label + ' eat: a to r', '>'], [label + ' eat: walk b to F', '%}&'], [label + ' eat: r = v', ','],
+  [label + ' eat: compress run', '%}.&'], [label + ' eat: restore M', '.'], [label + ' eat: back to F', '%{&'], [label + ' eat: r = 0', ','],
+  [label + ' eat: b to F+1', '}'], [label + ' eat: a to g', '<'], [label + ' eat !', '!'],
+  [label + ': unflag iff b on a zero', '(-)'], [label + ': P: new L = 1 / L += 1', 'P']];
+const WORK_B = [
+  ['  P: L += 1', 'P'], ['  probe s ^= I', 'I'], ['  g = 1 iff clean', '[>+<]'], ['  a to g', '>'],
+  ['  dirty [', '['], ['    unprobe, mask, repair, bump', '<IVj+'], ['    a to g', '>'],
+  ...chkSegments(2, 'chk2').map(([l, t]) => ['    ' + l, t]),
+  ['    a to s', '<'], ['    dump mask, b to fresh', '}.,}'], ['    a to g', '>'],
+  ['  dirty ]', ']'], ['  merge (+)', '(+)'], ['  clear flag', '-'], ['  a to s', '<'], ['  P: L += 1 / new L = 1', 'P'],
+];
+const sweepB = (dir, label) => [[label + ': test ~', 'm+'], [label + ' [', '['], [label + ': untest, step ix', '-m' + dir],
+  ...WORK_B.map(([l, t]) => [label + l, t]), [label + ': test ~', 'm+'], [label + ' ]', ']'], [label + ': untest', '-m']];
+const anylengthSegments = () => [['outer [', '['], ['outer -', '-'], ...WORK_B.map(([l, t]) => ['rest' + l, t]),
+  ...sweepB('A', 'scan'), ...sweepB('B', 'rewind'), ['pass end: a to g', '>'], ...chkSegments(1, 'chk'),
+  ['pass end: a to s', '<'], ['moult: b on, L = 1', '}P'], ['outer +', '+'], ['outer ]', ']']];
+// The food sequence of fb1d-agent-m4b.py's Food class, cell for cell: run lengths uniform
+// in [kmin, kmax] from a 32-bit LCG, values stepping through FOOD by 1..3 (neighbours
+// differ), extended lazily so every cell is a fixed function of its distance from L0.
+const KMIN = 4, KMAX = 12;
+function anyFood(seed = 1, kmin = KMIN, kmax = KMAX) {
+  let x = seed >>> 0; const starts = [0], values = [];
+  const extend = () => {
+    x = (Math.imul(x, 1103515245) + 12345) >>> 0;
+    const k = kmin + (x >>> 16) % (kmax - kmin + 1), step = 1 + (x >>> 8) % 3;
+    values.push(values.length ? (values[values.length - 1] + step) % FOOD.length : 0);
+    starts.push(starts[starts.length - 1] + k);
+  };
+  const runAt = off => { while (starts[starts.length - 1] <= off) extend(); let j = 0; while (starts[j + 1] <= off) j++; return j; };
+  return (d, zeros) => d <= zeros ? 0 : encode(FOOD[values[runAt(d - zeros - 1)]]);
+}
+// per IP, {address: 'eats' | 'corrections'}: the first op of each eat block (the > after
+// a ?) and of each dirty block (the < after its [); the IP fetches it once per eat / correction
+function anylengthMarks(A, B) {
+  const text = anylengthSegments().map(s => s[1]).join('');
+  return [A, B].map(g => { const d = {}; for (let i = 0; i < text.length; i++) {
+    if (text[i] === '?') d[g.code + i + 1] = 'eats'; else if (text[i] === '[' && text.substr(i + 1, 5) === '<IVj+') d[g.code + i + 1] = 'corrections'; }
+    return d; });
+}
+function buildAnylength() {
+  const zeros = 30, fuel = zeros + 60, food = anyFood();
+  return buildOutward({ zeros, fuel, segments: anylengthSegments, cell: dd => food(dd, zeros), marks: anylengthMarks,
+    note: 'M4b: the outward pair eating food runs of ANY length (here random, ' + KMIN + ' to ' + KMAX + ' cells; orange).  No hunger test and no fixed ' +
+          'run length: before every move of b onto a fresh cell a check block (chk2 in the dirty block, chk before the moult)\n' +
+          'tests whether that cell is food and, if it is, eats the next run: b walks to its first cell F, the rest of the run is XORed ' +
+          'to zeros, b comes back to F and steps to F+1, which the P makes the new L = 1.  F keeps its value in the trail, so an eat\n' +
+          'nets k - 2 zeros and runs must be at least 4 long.  L is always 1 at a pass start; eats and corrections are counted when the IP ' +
+          'enters the blocks.  Growth as in "outward".\nTry: "one pass" ' + (zeros + 1) + ' times (or play) and watch the first eat at the ' +
+          'pass end; flip a bit in a code block and "one pass" to see a correction eat through chk2.' });
+}
+// distance of IP k's b from its L0 along its side (null if it is off the side), as fb1d-agent-m4c.py's b_pos
+function bPos(k) {
+  if (!growInfo) return m.ips[k].b;
+  const g = growInfo.gadgets[k], b = m.ips[k].b;
+  if (g.dir > 0) { const dd = b - g.L0; return dd >= 0 && dd <= growInfo.extent[1] ? dd : null; }
+  if (b <= g.L0) return g.L0 - b;
+  if (b > growInfo.seam) return m.N + g.L0 - b;
+  return null;
+}
+function growAt(k) {                                 // at IP k's pass start; returns the cells added
+  const gi = growInfo, g = gi.gadgets[k], dd = bPos(k);
+  if (dd === null || gi.extent[k] - dd >= GROW_MARGIN) return 0;
+  const cells = []; for (let x = gi.extent[k] + 1; x <= gi.extent[k] + GROW_BY; x++) cells.push(gi.cell(x));
+  if (g.dir > 0) { m.insert(gi.seam, cells); gi.seam += GROW_BY; }
+  else { cells.reverse(); m.insert(gi.seam + 1, cells); }
+  gi.extent[k] += GROW_BY; gi.log.push({ steps: m.steps, k });
+  regions.fuel = [[0, gi.gadgets[0].L0], [gi.gadgets[1].L0, gi.seam - 1], [gi.seam + 1, m.N - 1]];
+  needRebuild = true; return GROW_BY;
+}
+function ungrowAll() {                               // undo every growth logged at this step (before m.back())
+  const gi = growInfo; if (!gi) return;
+  while (gi.log.length && gi.log[gi.log.length - 1].steps === m.steps) {
+    const { k } = gi.log.pop();
+    if (gi.gadgets[k].dir > 0) { gi.seam -= GROW_BY; m.remove(gi.seam, GROW_BY); } else m.remove(gi.seam + 1, GROW_BY);
+    gi.extent[k] -= GROW_BY;
+    regions.fuel = [[0, gi.gadgets[0].L0], [gi.gadgets[1].L0, gi.seam - 1], [gi.seam + 1, m.N - 1]];
+    needRebuild = true;
+  }
+}
+// logical addresses: cells above the seam are the far end of A's side, left of 0
+const seamOf = () => growInfo ? growInfo.seam : m.N - 1;
+const logical = i => i > seamOf() ? i - m.N : i;
+const indexOf = l => l < 0 ? l + m.N : l;
+const minLogical = () => -(m.N - 1 - seamOf());
 
 // ------------------------------------------------------------ examples
 // {doc, size, codeAt, segments, setup(m, codeEnd) -> {a, b, ix, p, labels, viewLo, viewHi, note, loopStop, regions}}
@@ -686,7 +859,7 @@ const EXAMPLES = {
       m.a = s; m.b = L0; m.ix = pLead; m.p = 3;
       const labels = { [s]: 's', [g]: 'g' };
       return { m, codeEnd: L + 2, labels, viewLo: 0, viewHi: N, loopStop: 3, stomachs: [[s, g]],
-        regions: { pblock: [pLead, pTrail], fuel: [L0, pLead - 1] },
+        regions: { pblock: [pLead, pTrail], fuel: [L0, pLead - 1] }, sides: [{ ip: 0, L0, dir: 1 }],
         note: 'Layout: ~ gadget ~ [s g] L fuel... ~ partner (a copy of the gadget) ~.  The stomach s, g under head a is fixed.\n' +
               'Head b sits on L, the last garbage cell (always nonzero); it moves right +1 per pass (the moult) and +2 per\n' +
               'correction, leaving [mask, 1] behind.  ix rests on the partner\'s leading ~ at ' + pLead + ' and sweeps to ' + pTrail + ' and back.\n' +
@@ -706,6 +879,18 @@ const EXAMPLES = {
     codeAt: 1, size: null,
     segments: agentSegments,
     build: buildAgent,
+  },
+  outward: {
+    doc: 'M4c: the pair facing outward on a tape that grows at both ends',
+    codeAt: 1, size: null,
+    segments: agentSegments,
+    build: buildOutward,
+  },
+  anylength: {
+    doc: 'M4b: the outward pair eating food runs of any length (a check before every consumption)',
+    codeAt: 1, size: null,
+    segments: anylengthSegments,
+    build: buildAnylength,
   },
   copy: {
     doc: '[.>}] copies a zero-terminated string by xor into zeros', size: 48, codeAt: 0,
@@ -921,6 +1106,9 @@ function applyMark() {
 let m, segments = [], codeAt = 0, codeEnd = 0, codeRanges = [], labels = {}, regions = {};
 let loopStops = [1], stomachs = [], ipNames = [];
 let foodInfo = null, foodOn = false, foodFloor = null, stats = null;   // M4: the conveyor cheat and per-IP counters
+let growInfo = null, growOn = true, needRebuild = false;                  // M4c: the growing tape
+let markOps = null;                                                      // M4b: per IP {address: 'eats' | 'corrections'}, counted on fetch
+let sides = [];                                                          // per IP: {ip, L0, dir}: where its trail starts and which way b walks
 let exampleName = 'immunity', selected = null, timer = null;
 let segLens = [];
 function setSegments(segs) { segments = segs; segLens = segs.map(sg => segLen(sg[1])); }
@@ -950,8 +1138,10 @@ function loadExample(name) {
   for (const k in regions) if (!Array.isArray(regions[k][0])) regions[k] = [regions[k]];   // one range -> list of ranges
   loopStops = info.loopStops || [info.loopStop || 0]; stomachs = info.stomachs || []; ipNames = info.ipNames || [];
   foodInfo = info.food || null; foodOn = false; foodFloor = null;
-  stats = stomachs.length ? m.ips.map(ip => ({ passes: 0, eats: 0, corrections: 0, refills: 0, lastB: ip.b })) : null;
+  growInfo = info.grow || null; growOn = true; needRebuild = false; sides = info.sides || []; markOps = info.marks || null;
+  stats = stomachs.length ? m.ips.map((ip, k) => ({ passes: 0, eats: 0, corrections: 0, refills: 0, lastB: bPos(k) })) : null;
   $('btnFood').hidden = !foodInfo; $('btnFood').textContent = 'food off'; $('btnFood').classList.remove('on');
+  $('btnGrow').hidden = !growInfo; $('btnGrow').textContent = 'grow on'; $('btnGrow').classList.add('on');
   const ipSel = $('ipSel'); ipSel.innerHTML = '';
   m.ips.forEach((ip, k) => { const o = document.createElement('option'); o.value = k; o.textContent = 'IP' + k + (ipNames[k] ? ' (' + ipNames[k] + ')' : ''); ipSel.appendChild(o); });
   $('ipSelWrap').hidden = m.ips.length < 2;
@@ -1070,7 +1260,7 @@ function describeCell(addr) {
               (mk ? '  [' + mk.name + ' ' + mk.lo + '-' + mk.hi + ']' : '');
   const where = inRegion('pblock', addr) ? '  (partner block)' : inRegion('fuel', addr) ? (FOOD_CELLS.has(v) ? '  (food)' : '  (fuel / trail)')
               : codeRanges.length > 1 && inCode(addr) ? '  (' + (ipNames[codeRanges.findIndex(r => addr >= r[0] && addr <= r[1])] || '') + ' code)' : '';
-  lines.push('<span class="k">address</span> ' + addr + lab + where);
+  lines.push('<span class="k">address</span> ' + logical(addr) + (logical(addr) !== addr ? ' (index ' + addr + ': the far end of A\'s side, left of 0)' : '') + lab + where);
   lines.push('<span class="k">raw</span>     0x' + v.toString(16).padStart(4, '0') + '  payload ' + C2P[v] + (C2P[v] === 2047 ? '  (boundary ~)' : ''));
   lines.push(...bitsLines(v));
   lines.push('<span class="k">hamming</span> ' + synText(v));
@@ -1093,13 +1283,85 @@ function describeCell(addr) {
 const cellEls = [];
 function buildTape() {
   const tapeEl = $('tape'); tapeEl.innerHTML = ''; cellEls.length = 0;
-  const lo = Math.max(0, +$('viewLo').value || 0);
-  const hi = Math.min(m.N, Math.max(lo + 1, +$('viewHi').value || 64));
+  const lo = Math.max(minLogical(), +$('viewLo').value || 0);
+  const hi = Math.min(seamOf() + 1, Math.max(lo + 1, +$('viewHi').value || 64));
   const per = Math.max(8, Math.min(64, +$('perRow').value || 32));
-  for (let start = lo; start < hi; start += per) {
+  needRebuild = false;
+  // display items: single cells, or (with fold runs on) a fold of several cells shown
+  // as one item.  On a gadget's side (sides: its L0 and direction) the whole garbage
+  // trail behind b folds as "garbage", the zeros ahead fold, the next two runs of food
+  // (30 cells) stay open and food beyond that folds run by run; elsewhere in a fuel
+  // region, runs of identical cells fold.  Cells within two of any head never fold.
+  const near = new Set();
+  if (foldOn) m.ips.forEach(ip => { for (const h of [ip.a, ip.b, ip.ix, ip.p]) for (let k = -2; k <= 2; k++) near.add((h + k + m.N) % m.N); });
+  const sideDist = (sd, i) => {                       // distance of index i from the side's L0 along it, or null
+    if (sd.dir > 0) { const d = i - sd.L0; return d >= 0 && inRegion('fuel', i) ? d : null; }
+    if (i <= sd.L0) return sd.L0 - i;
+    if (growInfo && i > growInfo.seam) return m.N + sd.L0 - i;
+    return null;
+  };
+  const sideIndex = (sd, d) => sd.dir > 0 ? sd.L0 + d : (d <= sd.L0 ? sd.L0 - d : m.N + sd.L0 - d);
+  const openFood = new Set();                          // the next 30 food cells ahead of each b
+  const bDist = sides.map(sd => sideDist(sd, m.ips[sd.ip].b));
+  sides.forEach((sd, k) => {
+    if (bDist[k] === null) return;
+    for (let d = bDist[k] + 1, n = 0; n < 30 && d < m.N; d++) { const i = sideIndex(sd, d); if (!inRegion('fuel', i)) break; if (m.tape[i] !== 0) { openFood.add(i); n++; } }
+  });
+  const foldKey = i => {                               // cells with the same key fold together; null = never
+    if (near.has(i) || !inRegion('fuel', i)) return null;
+    for (let k = 0; k < sides.length; k++) {
+      const d = sideDist(sides[k], i);
+      if (d === null || bDist[k] === null) continue;
+      if (d < bDist[k]) return 'garbage';
+      if (d === bDist[k]) return null;
+      if (m.tape[i] === 0) return 'zero';
+      return openFood.has(i) ? null : 'v' + m.tape[i];
+    }
+    return 'v' + m.tape[i];
+  };
+  const items = [];
+  for (let l = lo; l < hi; l++) {
+    const i = indexOf(l);
+    const key = foldOn ? foldKey(i) : null;
+    if (key !== null) {
+      let e = l;
+      while (e + 1 < hi && foldKey(indexOf(e + 1)) === key) e++;
+      if (e - l + 1 >= 3) { items.push({ lo: l, hi: e, v: m.tape[i], key }); l = e; continue; }
+    }
+    items.push({ i });
+  }
+  // rows hold `per` cell widths; a fold is two cells wide.  With fold runs on, each
+  // fuel region (trail, zeros, food) is one wrapping block of fixed minimum height, so
+  // its folds grow and shrink without moving the code rows below it.
+  const width = it => it.i === undefined ? 2 : 1;
+  const isFuel = it => it.i === undefined || inRegion('fuel', it.i);
+  const blockEnd = start => {                          // one past the last fuel item of the block at `start`
+    let gap = 0, end = start + 1;                      // (short non-fuel gaps inside the block are allowed)
+    for (let k = start; k < items.length; k++) { if (isFuel(items[k])) { gap = 0; end = k + 1; } else if (++gap > 3) break; }
+    return end;
+  };
+  for (let start = 0; start < items.length;) {
     const row = document.createElement('div'); row.className = 'row';
-    const ad = document.createElement('div'); ad.className = 'addr'; ad.textContent = start; row.appendChild(ad);
-    for (let i = start; i < Math.min(hi, start + per); i++) {
+    const first = items[start];
+    const ad = document.createElement('div'); ad.className = 'addr'; ad.textContent = first.i !== undefined ? logical(first.i) : first.lo; row.appendChild(ad);
+    let used = 0, k = start;
+    const wrapTo = foldOn && isFuel(first) ? blockEnd(start) : 0;
+    if (wrapTo) row.classList.add('wrap');
+    for (; k < items.length && (wrapTo ? k < wrapTo : used + width(items[k]) <= per); k++) {
+      const it = items[k];
+      used += width(it);
+      if (it.i === undefined) {
+        const n = it.hi - it.lo + 1, c = document.createElement('div');
+        const garbage = it.key === 'garbage';
+        c.className = 'cell data fold ' + (!garbage && FOOD_CELLS.has(it.v) ? 'food' : 'fuel');
+        c.innerHTML = '<div class="seg-tick"></div><div class="v"></div><div class="lab"></div><div class="heads"></div>';
+        c.children[1].textContent = garbage ? 'garbage' : it.v === 0 ? '0' : C2P[it.v];
+        c.children[2].textContent = '×' + n + ' cells';
+        c.title = n + ' cells, addresses ' + it.lo + ' to ' + it.hi + (garbage ? ': the garbage trail behind b (trace cells, masks and markers)'
+                  : ', all ' + (it.v === 0 ? 'zero' : 'payload ' + C2P[it.v]) + (FOOD_CELLS.has(it.v) ? ' (food)' : ''));
+        row.appendChild(c); continue;
+      }
+      const i = it.i;
       const c = document.createElement('div'); c.className = 'cell'; c.dataset.addr = i;
       c.innerHTML = '<div class="seg-tick"></div><div class="v"></div><div class="lab"></div><div class="heads"></div>';
       c.addEventListener('mouseenter', () => onHover(i));
@@ -1107,9 +1369,12 @@ function buildTape() {
       c.addEventListener('click', e => onClick(i, e));
       row.appendChild(c); cellEls[i] = c;
     }
+    start = k;
     tapeEl.appendChild(row);
   }
 }
+let foldOn = false;
+try { foldOn = localStorage.getItem('fb1d-workbench-fold') === '1'; } catch (e) {}
 const SEG_COLORS = ['#7aa7e8', '#c19be0', '#8fd19a', '#f2b56b', '#f39aa0', '#9ad0d8', '#d9c36f', '#c0c0c0'];
 function updateCells() {
   const mt = m.matches();
@@ -1158,7 +1423,7 @@ function updateStatus() {
   const s = segmentAt(m.p), multi = m.ips.length > 1;
   const st = stomachs[m.cur];
   const stom = so => '    stomach: s=' + C2P[m.tape[so[0]]] + ' g=' + C2P[m.tape[so[1]]] + (so.length > 2 ? ' r=' + C2P[m.tape[so[2]]] : '');
-  const counts = k => stats ? '    passes ' + stats[k].passes + '  eats ' + stats[k].eats + '  corrections ' + stats[k].corrections + (foodInfo ? '  refills ' + stats[k].refills : '') : '';
+  const counts = k => stats ? '    passes ' + stats[k].passes + '  eats ' + stats[k].eats + '  corrections ' + stats[k].corrections + (foodInfo ? '  refills ' + stats[k].refills : growInfo ? '  growths ' + stats[k].refills : '') : '';
   const fr = st ? stom(st) + '   L (at b=' + m.b + ')=' + C2P[m.tape[m.b]] + counts(m.cur) : '';
   const who = multi ? 'IP' + m.cur + (ipNames[m.cur] ? ' (' + ipNames[m.cur] + ')' : '') + ':  ' : '';
   let others = '';
@@ -1178,9 +1443,11 @@ function updateStatus() {
       : (!inCode(m.p) ? '\nIP is outside the code' : '')) + others +
     (foodFloor !== null && m.steps <= foodFloor ? '\nStep ' + foodFloor + ' is the last free-food refill: the tape before it is gone (the cheat is not reversible); reset to start over.' : '');
   const sr = selRange(), sl = selected === null ? null : labelOf(selected);
-  $('selAddr').textContent = !sr ? 'none' : sr[0] === sr[1] ? sr[0] + (sl ? ' (' + sl + ')' : '') : sr[0] + '-' + sr[1] + ' (' + (sr[1] - sr[0] + 1) + ' cells)';
+  $('selAddr').textContent = !sr ? 'none' : sr[0] === sr[1] ? logical(sr[0]) + (sl ? ' (' + sl + ')' : '') : logical(sr[0]) + '-' + logical(sr[1]) + ' (' + (sr[1] - sr[0] + 1) + ' cells)';
   $('noiseInfo').textContent = m.noise ? 'flips so far: ' + m.noise.total : '';
-  $('foodInfo').textContent = foodInfo ? (foodOn ? 'refills so far: ' + (stats ? stats.reduce((n, st) => n + st.refills, 0) : 0) : 'without it the agent starves when the food runs out') : '';
+  $('foodInfo').textContent = foodInfo ? (foodOn ? 'refills so far: ' + (stats ? stats.reduce((n, st) => n + st.refills, 0) : 0) : 'without it the agent starves when the food runs out')
+    : growInfo ? (growOn ? 'tape ' + m.N + ' cells: A\'s side ' + growInfo.extent[0] + ', B\'s ' + growInfo.extent[1] + ' (b at ' + bPos(0) + ' and ' + bPos(1) + ' from L0); growths so far: ' + (stats ? stats.reduce((n, st) => n + st.refills, 0) : 0)
+                           : 'without it each gadget starves when its side is eaten') : '';
 }
 function updateSegments() {
   const el = $('segments'); el.innerHTML = '';
@@ -1223,7 +1490,12 @@ function updateSegments() {
 }
 function highlightRange(s, e, on) { for (let i = s; i < e; i++) if (cellEls[i]) cellEls[i].classList.toggle('hover', on); }
 function renderAll() { buildTape(); updateCells(); updateStatus(); updateSegments(); }
-function refresh() { updateCells(); updateStatus(); updateSegments(); }
+function refresh() { if (needRebuild || foldOn) { widenView(); buildTape(); } updateCells(); updateStatus(); updateSegments(); }
+function widenView() {                                 // after a growth: keep the whole tape in view
+  if (!growInfo) return;
+  $('viewLo').value = Math.min(+$('viewLo').value || 0, minLogical());
+  $('viewHi').value = Math.max(+$('viewHi').value || 0, seamOf() + 1);
+}
 
 function onHover(addr) {
   if (addr === null) { $('inspector').innerHTML = describeCell(m.p); return; }
@@ -1291,31 +1563,34 @@ function stepFwd() {                                   // one round, then the pa
   m.step();
   if (!stats) return;
   m.ips.forEach((ip, k) => {
+    if (markOps) { const t = markOps[k][ip.p]; if (t) stats[k][t]++; }   // M4b: counted as the IP enters the eat / dirty block
     if (ip.p !== loopStops[k]) return;
-    const st = stats[k];
-    st.corrections += Math.max(0, Math.floor((ip.b - st.lastB - 1) / 2));   // b: +1 per pass, +2 per correction
-    st.passes++; if (C2P[m.tape[ip.b]] !== 1) st.eats++;
+    const st = stats[k], d = bPos(k);
+    if (!markOps && d !== null && st.lastB !== null) st.corrections += Math.max(0, Math.floor((d - st.lastB - 1) / 2));   // b: +1 per pass, +2 per correction
+    st.passes++; if (!markOps && C2P[m.tape[ip.b]] !== 1) st.eats++;
     if (foodOn && freeFood(k)) { st.refills++; foodFloor = m.steps; }
-    st.lastB = ip.b;
+    if (growInfo && growOn && growAt(k)) st.refills++;
+    st.lastB = bPos(k);
   });
 }
+function stepBack() { ungrowAll(); m.back(); }         // one round back (shrinking the tape first if it grew here)
 function runSteps(n, back) {
   for (let i = 0; i < n; i++) {
     if (back ? (atFloor() || (n > 1 && atStart())) : (n > 1 && finished())) break;
-    back ? m.back() : stepFwd();
+    back ? stepBack() : stepFwd();
   }
   refresh();
 }
 function runUntil(p, back, max = 2e6) {
   let n = 0;
   if (back ? (atStart() || atFloor()) : finished()) { refresh(); return 0; }
-  do { back ? m.back() : stepFwd(); n++; } while (m.p !== p && n < max && !(back ? (atStart() || atFloor()) : finished()));
+  do { back ? stepBack() : stepFwd(); n++; } while (m.p !== p && n < max && !(back ? (atStart() || atFloor()) : finished()));
   refresh(); return n;
 }
 function goToStep(target, max = 2e6) {              // forward or back, by the step counter
   let n = 0;
   while (m.steps < target && !finished() && n++ < max) stepFwd();
-  while (m.steps > target && !atStart() && !atFloor() && n++ < max) m.back();
+  while (m.steps > target && !atStart() && !atFloor() && n++ < max) stepBack();
   refresh();
 }
 function runUntilSegment(test, max = 2e5) {            // next entry into a segment whose label passes test
@@ -1335,7 +1610,7 @@ function play(back) {
   const tick = () => {
     const sp = +$('speed').value;
     const batch = sp < 50 ? 1 : Math.round(Math.pow(10, (sp - 50) / 20));  // 1 .. 316 per tick
-    for (let i = 0; i < batch && !done(); i++) back ? m.back() : stepFwd();
+    for (let i = 0; i < batch && !done(); i++) back ? stepBack() : stepFwd();
     if (done()) stopPlay();
     refresh();
   };
@@ -1380,6 +1655,7 @@ $('btnPlay').addEventListener('click', () => play(false));
 $('btnPlayBack').addEventListener('click', () => play(true));
 $('btnNoise').addEventListener('click', () => setNoise(!m.noise));
 $('btnFood').addEventListener('click', () => { foodOn = !foodOn; $('btnFood').textContent = foodOn ? 'food on' : 'food off'; $('btnFood').classList.toggle('on', foodOn); updateStatus(); });
+$('btnGrow').addEventListener('click', () => { growOn = !growOn; $('btnGrow').textContent = growOn ? 'grow on' : 'grow off'; $('btnGrow').classList.toggle('on', growOn); updateStatus(); });
 $('btnLoadCode').addEventListener('click', () => exampleName === 'blank' ? loadExample('blank') : loadCodeFromText());
 const authSync = () => {
   if (exampleName !== 'blank') return;
@@ -1398,6 +1674,8 @@ const authSync = () => {
 $('viewLo').addEventListener('change', renderAll);
 $('viewHi').addEventListener('change', renderAll);
 $('perRow').addEventListener('change', renderAll);
+$('foldToggle').addEventListener('change', e => { foldOn = e.target.checked; try { localStorage.setItem('fb1d-workbench-fold', foldOn ? '1' : '0'); } catch (x) {} renderAll(); });
+$('foldToggle').checked = foldOn;
 $('btnFlip').addEventListener('click', () => {
   if (selected !== null) { m.poke(selected, m.tape[selected] ^ (1 << (+$('flipBit').value & 15))); refresh(); } });
 $('btnLabel').addEventListener('click', applyLabel);

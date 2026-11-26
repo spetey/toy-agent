@@ -1,0 +1,11 @@
+agent,rate,seed,rounds,cause,detail,flips,passes,corrections,eats,refills,damage_round,damage_detail,coincidence
+fb1d-m4c,200.0,0,222245,b_escaped,IP0 b=547,37,62,36,7,0,,,
+fb1d-m4c,200.0,1,207951,b_escaped,IP0 b=547,39,58,38,7,0,,,
+fb1d-m4c,200.0,2,271130,zero_starved,IP1,46,74,45,8,0,,,"B+41 bits 13,5 (dd) 8875 apart, 149121 before"
+fb1d-m4c,200.0,3,271130,zero_starved,IP0,47,74,42,8,0,,,
+fb1d-m4c,200.0,4,186558,b_escaped,IP1 b=14,39,52,38,7,0,,,"A+186 bits 1,11 (pd) 3033 apart, 38645 before"
+fb1d-m4c,200.0,5,222224,b_escaped,IP1 b=14,38,62,38,7,0,,,
+fb1d-m4c,200.0,6,207959,b_escaped,IP0 b=547,39,58,39,7,0,,,
+fb1d-m4c,200.0,7,207947,b_escaped,IP0 b=545,44,58,44,8,0,,,
+fb1d-m4c,200.0,8,250736,b_escaped,IP1 b=15,52,69,49,8,0,,,
+fb1d-m4c,200.0,9,222218,b_escaped,IP0 b=546,47,62,47,8,0,,,

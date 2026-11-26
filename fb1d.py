@@ -753,6 +753,55 @@ def ex_agent(m):
                      f"cheat is in the harness and the browser workbench, not here.")
 
 
+@example('m4c', "M4c: the M4 pair facing outward on a tape that grows at both ends (programs/fb1d-agent-m4c.py)")
+def ex_m4c(m):
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        'programs', 'fb1d-agent-m4c.py')
+    spec = importlib.util.spec_from_file_location('fb1d_agent_m4c', path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    built, lay = mod.build()
+    m.tape, m.ips, m.segments = built.tape, built.ips, built.segments
+    m.code_end, m.rounds, m.noise, m.noise_on = built.code_end, 0, None, False
+    m.loop_stop = lay.gadgets[0].p_start
+    m.invalidate()
+    ga, gb = lay.gadgets
+    return dict(lo=0, hi=ga.lead,
+                note=f"as `agent`, but A's stomach s={ga.s} g={ga.g} r={ga.r} and fuel lie LEFT of "
+                     f"its code and its b walks left (IP0 has b_dir = -1; `}}` moves it left): b from "
+                     f"{ga.L0} down to 0 and then on from the top of the tape, past the `~` at "
+                     f"{lay.seam}.  B is as in `agent` (b from {gb.L0} rightward).  Same code in both.\n"
+                     f"Growth (harness and workbench, not here): +{mod.GROW_BY} cells at the `~` when "
+                     f"fewer than {mod.GROW_MARGIN} lie ahead of a b.  `loop` = one pass of A.")
+
+
+@example('m4b', "M4b: the M4c pair eating food runs of any length >= 4 (programs/fb1d-agent-m4b.py)")
+def ex_m4b(m):
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        'programs', 'fb1d-agent-m4b.py')
+    spec = importlib.util.spec_from_file_location('fb1d_agent_m4b', path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    built, lay = mod.build()
+    m.tape, m.ips, m.segments = built.tape, built.ips, built.segments
+    m.code_end, m.rounds, m.noise, m.noise_on = built.code_end, 0, None, False
+    m.loop_stop = lay.gadgets[0].p_start
+    m.invalidate()
+    ga, gb = lay.gadgets
+    return dict(lo=0, hi=ga.lead,
+                note=f"as `m4c` (A's stomach s={ga.s} g={ga.g} r={ga.r} left of its code, b from {ga.L0} "
+                     f"walking left; B's b from {gb.L0} rightward; same {lay.code_len}-cell code in both), "
+                     f"but the food is runs of random length {mod.KMIN}..{mod.KMAX} and there is no "
+                     f"hunger test: a check block before every fresh cell (CHK2 in the dirty block, CHK "
+                     f"before the moult) eats the next run iff that cell is food, leaving its first cell "
+                     f"and a 1 in the trail.  L is always 1 at a pass start.\n"
+                     f"Growth (harness and workbench, not here): +{mod.GROW_BY} cells at the `~` when "
+                     f"fewer than {mod.GROW_MARGIN} lie ahead of a b.  `loop` = one pass of A "
+                     f"({mod.CLEAN_PASS} rounds when nothing happens).")
+
+
 @example('fact', "factorials via nested FOR (payloads mod 2048)")
 def ex_fact(m):
     m.load_program(fb1d8.fact_segments(), size=1400)
