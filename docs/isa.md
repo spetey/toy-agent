@@ -396,6 +396,43 @@ Two non-opcode cell values have architectural significance:
 | `~` | 2047 | 0xFFFF | **Boundary marker**. All bits set. Decodes to NOP (not within Hamming distance 1 of any opcode). Used for IX scan boundary rows (top and bottom) and boundary columns (col 0 and col W-1). Detected via `m T : ? ; T m` — `:` wraps payload 2047→0, `?` fires on zero. Enables agents in non-zero environments where zero cells are not reliably empty. |
 
 
+## fb1d: the 1D Subset (fb1d.py v0.7)
+
+fb1d (`fb1d.py`, `fb1d.html`) hosts the 1D Wikivore on a linear tape of
+the same 16-bit cells, with the same raw-payload fetch and the same
+[11,6,4] opcode decoder. Each fb1d op is stored as the fb2d codeword of
+the *same character*; every other codeword, including those of fb2d-only
+ops, is a NOP in fb1d. Per IP: heads `a`, `b`, `ix`, the instruction
+pointer `p`, and a b-direction flag `b_dir` (+1 or -1, set when the IP is
+built). Readable names (`fb1d.py` v0.4) are given in the last column.
+
+| Op | fb2d opcode | fb1d meaning | Name |
+|----|---------|-------------|------|
+| `<` `>` | 24, 23 | a -= 1, a += 1 | `a<` `a>` |
+| `{` `}` | 32, 31 | b -= b_dir, b += b_dir | `b<` `b>` |
+| `U` | 59 | b_dir = -b_dir (self-inverse) | `bflip` |
+| `B` `A` | 58, 57 | ix -= 1, ix += 1 | `i<` `i>` |
+| `-` `+` | 16, 15 | payload(tape[a]) -= 1, += 1 (parity fixup, as fb2d) | `a-` `a+` |
+| `Q` `P` | 28, 27 | payload(tape[b]) -= 1, += 1 | `b-` `b+` |
+| `.` `,` | 17, 18 | tape[b] ^= tape[a], tape[a] ^= tape[b] (raw 16 bits; NOP if a == b) | `b^=a` `a^=b` |
+| `m` `j` | 53, 55 | tape[a] ^= tape[ix], tape[ix] ^= tape[a] (NOP if a == ix) | `a^=i` `i^=a` |
+| `I` `V` | 54, 56 | tape[a] ^= syndrome_5bit(tape[ix]), ^= 1 << syndrome_4bit(tape[ix]) | `syn` `mask` |
+| `[` `]` | 30, 29 | if payload(tape[a]) != 0: jump to the partner (enter on zero, repeat while nonzero) | `a0[` `]a0` |
+| `(` `)` | 34, 35 | the same, testing tape[b] | `b0[` `]b0` |
+| `?` `!` | 4, 6 | if payload(tape[a]) == 0: jump to the partner (enter on nonzero, repeat while zero) | `a1[` `]a1` |
+| `%` `&` | 3, 5 | the same, testing tape[b] | `b1[` `]b1` |
+
+`{` and `}` are relative to the IP's `b_dir` so that two gadgets with
+cell-for-cell identical code can face opposite ways on the tape, each
+walking its own fuel region away from the shared middle
+(`docs/fb1d-port-plan.md`, decision of 2026-10-16); `a` and `ix` moves
+are not affected. `U` is fb2d's `U` by opcode number, but flips `b_dir`
+rather than `ix_dir`. The four bracket families are matched
+independently, and a cell whose raw payload is 2047 (`~`) is a barrier
+that empties every matching stack. All other fb2d rules (executing-cell
+guard, aliasing guards, multi-IP round-robin with reverse-order undo)
+carry over unchanged; see the `fb1d.py` docstring.
+
 ## Reference Exports
 
 `docs/isa.md` is the editable source. Rebuild the HTML, plain-text, and

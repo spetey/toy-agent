@@ -46,6 +46,9 @@
   (applied at each IP's pass start; not reversible, so back stops at the last
   refill).  The status line counts passes, eats, corrections and refills per IP.
   Checked against fb1d.py on the agent tape (see the M4 status in the port plan).
+  2026-10-16 v0.11: per-IP b direction flag (b_dir, as fb1d.py v0.7): `{` and `}`
+  move b against and along it, the op `U` (name bflip) flips it, the status line
+  shows it, and the blank example's heads field accepts bdir=-1.
 -->
 <style>
   :root {
@@ -175,7 +178,7 @@
   <span class="legend">
     <label class="namesw"><input type="checkbox" id="namesToggle"> show op names</label>
     <span><b class="op-a" data-names="a&lt; a&gt;">&lt; &gt;</b> a</span>
-    <span><b class="op-b" data-names="b&lt; b&gt;">{ }</b> b</span>
+    <span><b class="op-b" data-names="b&lt; b&gt;">{ }</b> b <b class="op-b" data-names="bflip" title="flip the direction } moves b (per IP)">U</b></span>
     <span><b class="op-x" data-names="i&lt; i&gt;">B A</b> ix</span>
     <span><b class="op-inc" data-names="a- a+">- +</b> payload[a] &plusmn;1</span>
     <span><b class="op-inc" data-names="b- b+">Q P</b> payload[b] &plusmn;1</span>
@@ -287,7 +290,7 @@
     <h2>Semantics</h2>
     <div class="note">Cells are 16-bit Hamming(16,11) words: 11 payload bits, 5 parity bits. The op is chosen from the raw payload by the [11,6,4] opcode code: one flipped payload bit still gives the same op, two give a no-op, and parity bits never affect fetch. Each step executes tape[p] then p += 1.
 
-<b class="op-a">&lt; &gt;</b> <b class="op-b">{ }</b> <b class="op-x">B A</b>  move a, b, ix by one
+<b class="op-a">&lt; &gt;</b> <b class="op-b">{ }</b> <b class="op-x">B A</b>  move a, b, ix by one ({ } move b against / along the IP's direction flag; <b class="op-b">U</b> flips it)
 <b class="op-inc">- +</b>  payload of tape[a] &minus;1 / +1 (parity kept valid)     <b class="op-inc">Q P</b>  the same on tape[b]
 <b class="op-xor">.</b> tape[b] ^= tape[a]   <b class="op-xor">,</b> tape[a] ^= tape[b]   (raw 16 bits; no-op if a = b)
 <b class="op-ix">m</b> tape[a] ^= tape[ix]      <b class="op-ix">I</b> tape[a] ^= syndrome5(tape[ix])
@@ -297,7 +300,7 @@
 
 <b>Names</b> (type either form; separate names with spaces; # starts a comment):
 <b class="op-a">a&lt; a&gt;</b> <b class="op-b">b&lt; b&gt;</b> <b class="op-x">i&lt; i&gt;</b> = &lt; &gt; { } B A    <b class="op-inc">a- a+ b- b+</b> = - + Q P
-<b class="op-xor">b^=a a^=b</b> = . ,    <b class="op-ix">a^=i i^=a syn mask</b> = m j I V    <b class="op-br">a0[ ]a0</b> <b class="op-brb">b0[ ]b0</b> = [ ] ( )   (0: the value that lets the IP in and out)
+<b class="op-xor">b^=a a^=b</b> = . ,    <b class="op-ix">a^=i i^=a syn mask</b> = m j I V    <b class="op-br">a0[ ]a0</b> <b class="op-brb">b0[ ]b0</b> = [ ] ( )   (0: the value that lets the IP in and out)    <b class="op-b">bflip</b> = U
 
 A block enters only when the tested cell is zero and repeats while it is nonzero. A <b class="op-bound">~</b> cell (payload 2047) is a barrier: brackets never pair across it. A write to the IP's own cell is a no-op. Every step is a bijection, so <i>back</i> is deductive.</div>
   </section>
@@ -345,10 +348,10 @@ for (let v = 0; v < 65536; v++) {
 }
 
 // ------------------------------------------------------------ opcodes: fb2d payload codewords of the same chars
-const OP_CHARS = '<>{}BA-+.,mIVj[]()PQ?!%&';
+const OP_CHARS = '<>{}BA-+.,mIVj[]()PQ?!%&U';
 const OP_CW = { '<': 1880, '>': 1175, '{': 1376, '}': 1823, 'B': 250, 'A': 189, '-': 1232, '+': 975,
                 '.': 1297, ',': 1554, 'm': 821, 'I': 54, 'V': 568, 'j': 503, '[': 1758, ']': 1501, '(': 1954, ')': 1635,
-                'P': 1115, 'Q': 1052, '?': 836, '!': 390, '%': 771, '&': 645 };
+                'P': 1115, 'Q': 1052, '?': 836, '!': 390, '%': 771, '&': 645, 'U': 315 };
 const NOP_FILLER = encode(1017), BOUNDARY = 0xFFFF;
 const OP_CELL = {}; for (const c of OP_CHARS) OP_CELL[c] = encode(OP_CW[c]);
 const PAYLOAD_OP = new Uint8Array(2048);        // 1-based index into OP_CHARS, 0 = no-op
@@ -370,7 +373,7 @@ const opChar = v => CELL_OP[v] ? OP_CHARS[CELL_OP[v] - 1] : null;
 const OP_NAMES = { '<': 'a<', '>': 'a>', '{': 'b<', '}': 'b>', 'B': 'i<', 'A': 'i>',
   '-': 'a-', '+': 'a+', 'Q': 'b-', 'P': 'b+', '.': 'b^=a', ',': 'a^=b', 'm': 'a^=i', 'j': 'i^=a',
   'I': 'syn', 'V': 'mask', '[': 'a0[', ']': ']a0', '(': 'b0[', ')': ']b0',
-  '?': 'a1[', '!': ']a1', '%': 'b1[', '&': ']b1' };
+  '?': 'a1[', '!': ']a1', '%': 'b1[', '&': ']b1', 'U': 'bflip' };
 const NAME_TO_OP = {}; for (const c in OP_NAMES) NAME_TO_OP[OP_NAMES[c]] = c;
 // Program text -> cells.  Tokens are separated by whitespace; # starts a comment to the
 // end of the line; a token is an op name or a run of symbols (op chars, ~, _, 0).
@@ -392,15 +395,16 @@ function assemble(text) {
 }
 
 // ------------------------------------------------------------ machine (several IPs, as fb1d.py)
-// ips[k] = {a, b, ix, p}.  A step is a round: every IP executes in order, then the
-// round's noise.  back undoes the noise and then the IPs in reverse order, so each
-// undo sees the tape as it was right after that IP's forward step.  m.a, m.b, m.ix,
-// m.p read and write the heads of the selected IP (m.cur), which is what the
-// workbench displays and steers.
+// ips[k] = {a, b, ix, p, bd}; bd is the IP's b direction (+1 or -1, fb1d.py's
+// b_dir): `}` moves b by bd, `{` by -bd, `U` flips it.  A step is a round: every IP
+// executes in order, then the round's noise.  back undoes the noise and then the IPs
+// in reverse order, so each undo sees the tape as it was right after that IP's
+// forward step.  m.a, m.b, m.ix, m.p, m.bd read and write the heads of the selected
+// IP (m.cur), which is what the workbench displays and steers.
 class FB1D {
   constructor(n, nips = 1) {
     this.tape = new Uint16Array(n); this.ips = [];
-    for (let k = 0; k < nips; k++) this.ips.push({ a: 0, b: 0, ix: 0, p: 0 });
+    for (let k = 0; k < nips; k++) this.ips.push({ a: 0, b: 0, ix: 0, p: 0, bd: 1 });
     this.cur = 0; this.steps = 0; this.mt = null; this.noise = null;
   }
   get N() { return this.tape.length; }
@@ -409,6 +413,22 @@ class FB1D {
   get b() { return this.ip.b; }   set b(v) { this.ip.b = v; }
   get ix() { return this.ip.ix; } set ix(v) { this.ip.ix = v; }
   get p() { return this.ip.p; }   set p(v) { this.ip.p = v; }
+  get bd() { return this.ip.bd; } set bd(v) { this.ip.bd = v < 0 ? -1 : 1; }
+  // Splice cells in before address `at`; heads at or past it move up with their
+  // cells (fb1d.py's insert).  remove(at, n) is the inverse.
+  insert(at, cells) {
+    const t = new Uint16Array(this.N + cells.length);
+    t.set(this.tape.subarray(0, at)); t.set(cells, at); t.set(this.tape.subarray(at), at + cells.length);
+    this.tape = t;
+    for (const ip of this.ips) for (const h of ['a', 'b', 'ix', 'p']) if (ip[h] >= at) ip[h] += cells.length;
+    this.mt = null;
+  }
+  remove(at, n) {
+    for (const ip of this.ips) for (const h of ['a', 'b', 'ix', 'p']) if (ip[h] >= at + n) ip[h] -= n;
+    const t = new Uint16Array(this.N - n);
+    t.set(this.tape.subarray(0, at)); t.set(this.tape.subarray(at + n), at);
+    this.tape = t; this.mt = null;
+  }
   matches() {
     if (this.mt) return this.mt;
     const mt = new Int32Array(this.N).fill(-1), st = { 1: [], 4: [], 6: [], 8: [] };
@@ -434,8 +454,9 @@ class FB1D {
     switch (ch) {
       case '<': ip.a = (a - s + N) % N; break;
       case '>': ip.a = (a + s + N) % N; break;
-      case '{': ip.b = (ip.b - s + N) % N; break;
-      case '}': ip.b = (ip.b + s + N) % N; break;
+      case '{': ip.b = (ip.b - s * ip.bd + N) % N; break;
+      case '}': ip.b = (ip.b + s * ip.bd + N) % N; break;
+      case 'U': ip.bd = -ip.bd; break;
       case 'B': ip.ix = (ip.ix - s + N) % N; break;
       case 'A': ip.ix = (ip.ix + s + N) % N; break;
       case '+': this.write(ip, a, t[a] ^ (inv ? DEC : INC)[C2P[t[a]]]); break;
@@ -504,7 +525,8 @@ if (typeof document === 'undefined') throw new Error('browser only past this poi
 // ------------------------------------------------------------ op descriptions
 const OP_INFO = {
   '<': ['op-a', 'a -= 1'], '>': ['op-a', 'a += 1'],
-  '{': ['op-b', 'b -= 1'], '}': ['op-b', 'b += 1'],
+  '{': ['op-b', 'b -= b_dir   (this IP\'s direction flag)'], '}': ['op-b', 'b += b_dir'],
+  'U': ['op-b', 'b_dir = -b_dir   (flip the direction } moves b; self-inverse)'],
   'B': ['op-x', 'ix -= 1'], 'A': ['op-x', 'ix += 1'],
   '-': ['op-inc', 'payload(tape[a]) -= 1'], '+': ['op-inc', 'payload(tape[a]) += 1'],
   'P': ['op-inc', 'payload(tape[b]) += 1   (the garbage pointer\'s cell)'], 'Q': ['op-inc', 'payload(tape[b]) -= 1'],
@@ -582,8 +604,8 @@ function buildDual() {
     m.tape[g.lead] = BOUNDARY; m.tape.set(code, g.code); m.tape[g.trail] = BOUNDARY; m.tape[g.L0] = encode(1);
     labels[g.s] = 's'; labels[g.g] = 'g';
   }
-  m.ips[0] = { a: A.s, b: A.L0, ix: B.lead, p: A.pStart };
-  m.ips[1] = { a: B.s, b: B.L0, ix: A.lead, p: B.pStart };
+  m.ips[0] = { a: A.s, b: A.L0, ix: B.lead, p: A.pStart, bd: 1 };
+  m.ips[1] = { a: B.s, b: B.L0, ix: A.lead, p: B.pStart, bd: 1 };
   return { m, codeEnd: N, codeRanges: [[A.code, A.trail - 1], [B.code, B.trail - 1]], labels,
     viewLo: 0, viewHi: N, loopStops: [A.pStart, B.pStart], ipNames: ['A', 'B'],
     stomachs: [[A.s, A.g], [B.s, B.g]],
@@ -624,8 +646,8 @@ function buildAgent(opts = {}) {
     placeFood(m, g.fuelLo + zeros, g.fuelHi, K, 0, 0);
     labels[g.s] = 's'; labels[g.g] = 'g'; labels[g.r] = 'r';
   }
-  m.ips[0] = { a: A.s, b: A.L0, ix: B.lead, p: A.pStart };
-  m.ips[1] = { a: B.s, b: B.L0, ix: A.lead, p: B.pStart };
+  m.ips[0] = { a: A.s, b: A.L0, ix: B.lead, p: A.pStart, bd: 1 };
+  m.ips[1] = { a: B.s, b: B.L0, ix: A.lead, p: B.pStart, bd: 1 };
   return { m, codeEnd: N, codeRanges: [[A.code, A.trail - 1], [B.code, B.trail - 1]], labels,
     viewLo: 0, viewHi: N, loopStops: [A.pStart, B.pStart], ipNames: ['A', 'B'],
     stomachs: [[A.s, A.g, A.r], [B.s, B.g, B.r]],
@@ -771,20 +793,23 @@ function buildBlank() {
     } catch (e) { errs.push('data "' + tok + '": ' + e.message + ' (skipped)'); }
   }
   for (const tok of auth.heads.split(/[\s,]+/).filter(Boolean)) {
+    const bd = /^bdir=(-?1)$/.exec(tok);
+    if (bd) { m.bd = +bd[1]; continue; }
     const mm = /^(a|b|ix|p)=(\d+)$/.exec(tok);
-    if (!mm) { errs.push('heads "' + tok + '": expected a=N, b=N, ix=N or p=N (skipped)'); continue; }
+    if (!mm) { errs.push('heads "' + tok + '": expected a=N, b=N, ix=N, p=N or bdir=-1 (skipped)'); continue; }
     if (+mm[2] >= N) { errs.push('heads "' + tok + '": off the tape (0-' + (N - 1) + ') (skipped)'); continue; }
     m[mm[1]] = +mm[2];
   }
   m.mt = null;
   const msg = errs.length ? errs.join('\n')
     : 'fresh ' + N + '-cell tape: code in 0-' + Math.max(0, code.length - 1) + (code.length ? '' : ' (no code)') +
-      ', heads a=' + m.a + ' b=' + m.b + ' ix=' + m.ix + ', IP at ' + m.p + '.';
+      ', heads a=' + m.a + ' b=' + m.b + (m.bd < 0 ? ' (walking left: bdir=-1)' : '') + ' ix=' + m.ix + ', IP at ' + m.p + '.';
   return { m, codeEnd: code.length, labels: {}, viewLo: 0, viewHi: N, loopStop: code.length,
     authMsg: msg, authErr: errs.length > 0,
     note: 'Blank tape. Code goes at address 0. "build" (or reset) makes a fresh tape from the code, data and heads fields.\n' +
           'data: 20=5,6,7,8 puts payloads 5,6,7,8 in cells 20-23 (clean); 40=300^6 puts 300 in cell 40 then flips bit 6;\n' +
-          '      0^1 flips bit 1 of cell 0 (e.g. damage your own code).  heads: a=20 b=30 ix=40 (p=0 is the default IP).\n' +
+          '      0^1 flips bit 1 of cell 0 (e.g. damage your own code).  heads: a=20 b=30 ix=40 (p=0 is the default IP);\n' +
+          '      bdir=-1 makes } move b left and { right (the IP\'s b direction flag; the op U flips it).\n' +
           'labels: 20=s 21=g, or 30..33=t (t0..t3); marks: 0..4=ifz names and colours cells 0-4. These two take effect as you type.\n' +
           '"run to p =" is preset to the end of your code.  Your fields are remembered in this browser.' };
 }
@@ -1057,7 +1082,7 @@ function describeCell(addr) {
   m.ips.forEach((ip, k) => {
     const who = m.ips.length > 1 ? ' of IP' + k : '';
     if (addr === ip.a) lines.push('<span class="k">head a' + who + ' is here</span>');
-    if (addr === ip.b) lines.push('<span class="k">head b' + who + ' is here</span>');
+    if (addr === ip.b) lines.push('<span class="k">head b' + who + ' is here' + (ip.bd < 0 ? ' (it walks left: b_dir = -1)' : '') + '</span>');
     if (addr === ip.ix) lines.push('<span class="k">head ix' + who + ' is here</span>');
     if (addr === ip.p) lines.push('<span class="k">IP' + (m.ips.length > 1 ? k : '') + ' is here: this executes next</span>');
   });
@@ -1140,12 +1165,12 @@ function updateStatus() {
   if (multi) m.ips.forEach((ip, k) => {
     if (k === m.cur) return;
     const sg = segmentAt(ip.p), so = stomachs[k];
-    others += '\nIP' + k + (ipNames[k] ? ' (' + ipNames[k] + ')' : '') + ':  p=' + ip.p + '  a=' + ip.a + '  b=' + ip.b + '  ix=' + ip.ix +
+    others += '\nIP' + k + (ipNames[k] ? ' (' + ipNames[k] + ')' : '') + ':  p=' + ip.p + '  a=' + ip.a + '  b=' + ip.b + (ip.bd < 0 ? ' (b walks left)' : '') + '  ix=' + ip.ix +
               (so ? stom(so) + '   L=' + C2P[m.tape[ip.b]] + counts(k) : '') +
               (sg ? '    in: ' + sg.label.trim() : '    outside the code');
   });
   $('status').textContent =
-    'step ' + m.steps + '    ' + who + 'p=' + m.p + '  a=' + m.a + '  b=' + m.b + '  ix=' + m.ix +
+    'step ' + m.steps + '    ' + who + 'p=' + m.p + '  a=' + m.a + '  b=' + m.b + (m.bd < 0 ? ' (b walks left)' : '') + '  ix=' + m.ix +
     '    payload[a]=' + C2P[m.tape[m.a]] + '  payload[b]=' + C2P[m.tape[m.b]] + '  ix cell: ' + synText(m.tape[m.ix]).split(' (')[0] + fr + '\n' +
     'next: ' + next + (markAt(m.p) ? '\nin your mark: ' + markAt(m.p).name : '') + (s ? '\nin segment: ' + s.label.trim()
       : halts() && m.p === codeEnd ? '\nFinished: the IP has reached the end of your code (' + m.steps + ' steps). back or play backward rewinds; reset starts again.'

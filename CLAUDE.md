@@ -70,18 +70,21 @@ fb2d is a 2D reversible esoteric language where:
 - **`fb1d.py`** — fb1d: the 16-bit Hamming extension of fb1d8 that
   hosts the 1D Wikivore (M1 to M4 of `docs/fb1d-port-plan.md` done).
   fb2d's cells and raw-payload fetch, heads a/b/ix/p per IP, ops
-  `< > { } B A - + . , m I V j [ ] ( ) P Q ? ! % &` (`( )` test tape[b]
+  `< > { } B A - + . , m I V j [ ] ( ) P Q ? ! % & U` (`( )` test tape[b]
   and `P Q` count on it, added in M2; `? !` and `% &` are the
   `a1[ ]a1` / `b1[ ]b1` families that enter on nonzero and repeat while
-  zero, added in M4), boundary cells as bracket-matching
+  zero, added in M4; `{ }` move b against / along the IP's `b_dir`
+  flag and `U` flips it, added for M4c so two identical gadgets can
+  face opposite ways), boundary cells as bracket-matching
   barriers, multi-IP, NoisePool noise over one address range or several
   equal-length blocks (`set_noise(..., blocks=[(lo, hi), ...])`, M3).
   The bracket match table is cached incrementally (sorted list of
   bracket and barrier addresses); edit the tape via `set_cell` / `flip`
   / `poke` or call `invalidate()`. Program text may also spell ops by
   readable names (`a< a>` `b< b>` `i< i>` `a- a+` `b- b+` `b^=a a^=b`
-  `a^=i i^=a` `syn mask` `a0[ ]a0` `b0[ ]b0` `a1[ ]a1` `b1[ ]b1`, space
-  separated) with `#` comments; the cells are identical either way.
+  `a^=i i^=a` `syn mask` `a0[ ]a0` `b0[ ]b0` `a1[ ]a1` `b1[ ]b1` `bflip`,
+  space separated) with `#` comments; the cells are identical either
+  way.  The fb1d op table is also in `docs/isa.md` ("fb1d: the 1D Subset").
   REPL: `python3 fb1d.py` (`load immunity` for the M2 gadget, `load
   dual` for the M3 pair, `load agent` for the M4 agent; `names` lists
   the names).

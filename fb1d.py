@@ -7,6 +7,10 @@ Version: 2026-09-30 v0.3 (M1 + M2 `( )` and `P Q` extensions, docs/fb1d-port-pla
          2026-10-12 v0.5: multi-block noise, incremental match cache (M3)
          2026-10-13 v0.6: `a1[ ]a1` and `b1[ ]b1` brackets that enter on
                           nonzero and repeat while zero (M4)
+         2026-10-16 v0.7: per-IP b direction flag `b_dir` and the op `U`
+                          that flips it, so a gadget can walk its fuel
+                          leftward with unchanged code (M4c); insert /
+                          remove cells for a growing tape
 
 fb1d is fb1d8 (formerly RBFF; see fb1d8.py, docs/fb1d8_notes.md) with
 fb2d's cells and interoceptor transplanted in, so that the Wikivore can
@@ -22,11 +26,13 @@ uses the fb2d opcode number of the same character (so `[` is fb2d 30,
 fb2d-only ops, is NOP.
 
 State per IP: a, b (data heads), ix (interoceptor), p (instruction
-pointer).  All wrap modulo N.  The tape is shared.  Each step executes
-the op at tape[p], then p += 1 (a jump lands one past the partner).
+pointer), b_dir (+1 or -1, the direction `}` moves b; default +1).  All
+heads wrap modulo N.  The tape is shared.  Each step executes the op at
+tape[p], then p += 1 (a jump lands one past the partner).
 
   <  a -= 1                 >  a += 1
-  {  b -= 1                 }  b += 1
+  {  b -= b_dir             }  b += b_dir
+  U  b_dir = -b_dir                                   (fb2d U, self-inverse)
   B  ix -= 1                A  ix += 1
   -  tape[a] payload -= 1   +  tape[a] payload += 1   (fb2d delta-p ops)
   .  tape[b] ^= tape[a]     ,  tape[a] ^= tape[b]     (raw 16-bit XOR)
@@ -59,7 +65,14 @@ repeated while it is zero.  Reversible for the same reason as `[ ]`
 (the skip condition at the opener equals the repeat condition at the
 closer); matched on their own stacks.  They let a walk start from a
 nonzero cell and stop on the first nonzero cell, which the metabolism
-needs (docs/fb1d-m4-metabolism-design.md).  fb1d has 24 ops.
+needs (docs/fb1d-m4-metabolism-design.md).  `b_dir` and `U` (v0.7, M4c)
+let two gadgets with identical code face opposite ways: `{` and `}`
+move b against and along the IP's flag, so a program written for a
+rightward fuel region runs unchanged on a leftward one when its IP is
+built with b_dir = -1 (fb2d's ix_dir idea).  `a` and `ix` are not
+affected: the stomach order and the partner scan are the same in both
+gadgets (docs/fb1d-port-plan.md, decision of 2026-10-16).  fb1d has 25
+ops.
 
 Readable names (v0.4).  Program text may spell each op by its symbol
 above or by a readable name, separated from its neighbours by
@@ -78,6 +91,7 @@ opcode numbers shared with fb2d, are the same either way.
   a1[ ]a1  b1[ ]b1        the zero-jumping families (? ! % &): the IP gets
                           in at a1[ and out at ]a1 on any nonzero value,
                           and zero sends it round again
+  bflip                   flip b's direction (U)
 
 Every name contains a character that is not a symbol, so a token is a
 name if it is in the table and otherwise a run of symbols (`[>+<]`
@@ -111,6 +125,13 @@ changes a cell's bracket class costs O(brackets) at the next bracket,
 not O(N).  Edit the tape through set_cell / flip / poke, or call
 invalidate() after editing it directly.
 
+Growing tape (v0.7): insert(at, cells) splices cells into the tape and
+moves every head at or past `at` up by their number; remove(at, n) is
+its inverse.  The agent harness uses them to extend the fuel at both
+ends of the tape with seeded food (programs/fb1d-agent-m4c.py); since
+heads wrap, the cells past the right end are also the cells left of
+address 0, so one insertion point serves both ends.
+
 Usage:
   python3 fb1d.py              REPL (type help)
   python3 fb1d.py --test       verification suite (~1 min)
@@ -137,10 +158,10 @@ import fb1d8
 
 # ─── Opcodes ────────────────────────────────────────────────────────
 
-OP_CHARS = '<>{}BA-+.,mIVj[]()PQ?!%&'
+OP_CHARS = '<>{}BA-+.,mIVj[]()PQ?!%&U'
 (OP_AL, OP_AR, OP_BL, OP_BR, OP_XL, OP_XR, OP_DEC, OP_INC, OP_DOT,
  OP_COMMA, OP_M, OP_I, OP_V, OP_J, OP_LB, OP_RB, OP_LP, OP_RP,
- OP_P, OP_Q, OP_LB1, OP_RB1, OP_LP1, OP_RP1) = range(1, 25)
+ OP_P, OP_Q, OP_LB1, OP_RB1, OP_LP1, OP_RP1, OP_U) = range(1, 26)
 # bracket op -> (tests b?, jumps on zero?)
 BRACKETS = {OP_LB: (False, False), OP_RB: (False, False),
             OP_LP: (True, False), OP_RP: (True, False),
@@ -148,7 +169,8 @@ BRACKETS = {OP_LB: (False, False), OP_RB: (False, False),
             OP_LP1: (True, True), OP_RP1: (True, True)}
 OP_DOC = [
     ('<', 'a -= 1'), ('>', 'a += 1'),
-    ('{', 'b -= 1'), ('}', 'b += 1'),
+    ('{', 'b -= b_dir'), ('}', 'b += b_dir'),
+    ('U', 'b_dir = -b_dir   (M4c: flip the direction } moves b; self-inverse)'),
     ('B', 'ix -= 1'), ('A', 'ix += 1'),
     ('-', 'payload(tape[a]) -= 1'), ('+', 'payload(tape[a]) += 1'),
     ('.', 'tape[b] ^= tape[a]      (NOP if a == b)'),
@@ -225,7 +247,7 @@ OP_NAMES = {'<': 'a<', '>': 'a>', '{': 'b<', '}': 'b>', 'B': 'i<', 'A': 'i>',
             '.': 'b^=a', ',': 'a^=b', 'm': 'a^=i', 'j': 'i^=a',
             'I': 'syn', 'V': 'mask',
             '[': 'a0[', ']': ']a0', '(': 'b0[', ')': ']b0',
-            '?': 'a1[', '!': ']a1', '%': 'b1[', '&': ']b1'}
+            '?': 'a1[', '!': ']a1', '%': 'b1[', '&': ']b1', 'U': 'bflip'}
 NAME_TO_OP = {name: ch for ch, name in OP_NAMES.items()}
 assert set(OP_NAMES) == set(OP_CHARS)
 SYMBOL_CELL = dict(OP_CELL, **{'~': BOUNDARY, '_': NOP_FILLER, '0': 0})
@@ -296,13 +318,14 @@ def match_table(tape, barriers=True, special=None):
 # ─── Machine ────────────────────────────────────────────────────────
 
 class IP:
-    __slots__ = ('a', 'b', 'ix', 'p')
+    __slots__ = ('a', 'b', 'ix', 'p', 'b_dir')
 
-    def __init__(self, a=0, b=0, ix=0, p=0):
+    def __init__(self, a=0, b=0, ix=0, p=0, b_dir=1):
         self.a, self.b, self.ix, self.p = a, b, ix, p
+        self.b_dir = b_dir               # +1: `}` moves b right; -1: left
 
     def tup(self):
-        return (self.a, self.b, self.ix, self.p)
+        return (self.a, self.b, self.ix, self.p, self.b_dir)
 
 
 class Machine:
@@ -359,6 +382,31 @@ class Machine:
     def flip(self, addr, bit):
         self.set_cell(addr, self.tape[addr] ^ (1 << bit))
 
+    def insert(self, at, cells):
+        """Splice `cells` into the tape before address `at`; every head at
+        or past `at` moves up by len(cells).  Inverse: remove."""
+        n = len(cells)
+        self.tape[at:at] = list(cells)
+        for ip in self.ips:
+            for h in ('a', 'b', 'ix', 'p'):
+                if getattr(ip, h) >= at:
+                    setattr(ip, h, getattr(ip, h) + n)
+        self.invalidate()
+
+    def remove(self, at, n):
+        """Remove tape[at .. at+n-1] (no head may be there) and move every
+        head past them down by n.  Returns the removed cells."""
+        for ip in self.ips:
+            for h in ('a', 'b', 'ix', 'p'):
+                v = getattr(ip, h)
+                assert not at <= v < at + n, f"head {h} in the removed cells"
+                if v >= at + n:
+                    setattr(ip, h, v - n)
+        cells = self.tape[at:at + n]
+        del self.tape[at:at + n]
+        self.invalidate()
+        return cells
+
     def state(self):
         return (tuple(self.tape), tuple(ip.tup() for ip in self.ips),
                 self.rounds)
@@ -385,9 +433,11 @@ class Machine:
             if op <= OP_AR:
                 ip.a = (a + d) % N
             elif op <= OP_BR:
-                ip.b = (ip.b + d) % N
+                ip.b = (ip.b + d * ip.b_dir) % N
             else:
                 ip.ix = (ip.ix + d) % N
+        elif op == OP_U:
+            ip.b_dir = -ip.b_dir
         elif op == OP_INC or op == OP_DEC:
             up = (op == OP_INC) != inverse
             v = t[a]
@@ -523,7 +573,8 @@ class Machine:
     def display(self, lo=None, hi=None, width=16, color=True):
         red = '\033[31m' if color else ''
         off = '\033[0m' if color else ''
-        heads = ' '.join(f"IP{i}: p={ip.p} a={ip.a} b={ip.b} ix={ip.ix}"
+        heads = ' '.join(f"IP{i}: p={ip.p} a={ip.a} b={ip.b}"
+                         f"{'' if ip.b_dir > 0 else ' (b_dir -1)'} ix={ip.ix}"
                          for i, ip in enumerate(self.ips))
         print(f"round {self.rounds}   {heads}")
         if self.noise is not None:
@@ -743,20 +794,23 @@ def test_fetch():
 
 
 def _exhaustive(N, alphabet, label):
+    """Every tape over the alphabet x every head/IP placement x both b
+    directions: one step is injective and step_back undoes it."""
     seen, bad, n = set(), 0, 0
     m = Machine(N)
     ip = m.ips[0]
     for tape in itertools.product(alphabet, repeat=N):
         for a, b, x, p in itertools.product(range(N), repeat=4):
-            m.tape = list(tape); m.invalidate()
-            ip.a, ip.b, ip.ix, ip.p = a, b, x, p
-            s0 = (tape, a, b, x, p)
-            m.step_ip(0)
-            s1 = (tuple(m.tape), ip.a, ip.b, ip.ix, ip.p)
-            m.step_back_ip(0)
-            if (tuple(m.tape), ip.a, ip.b, ip.ix, ip.p) != s0:
-                bad += 1
-            seen.add(s1); n += 1
+            for bd in (1, -1):
+                m.tape = list(tape); m.invalidate()
+                ip.a, ip.b, ip.ix, ip.p, ip.b_dir = a, b, x, p, bd
+                s0 = (tape, a, b, x, p, bd)
+                m.step_ip(0)
+                s1 = (tuple(m.tape), ip.a, ip.b, ip.ix, ip.p, ip.b_dir)
+                m.step_back_ip(0)
+                if (tuple(m.tape), ip.a, ip.b, ip.ix, ip.p, ip.b_dir) != s0:
+                    bad += 1
+                seen.add(s1); n += 1
     return _check(bad == 0 and len(seen) == n,
                   f"exhaustive {label} N={N}: {n} states, {len(seen)} "
                   f"distinct images, round-trip failures {bad}")
@@ -785,7 +839,7 @@ def test_bijectivity():
     # arbitrary (corrupted) data under the data-touching ops
     rng = random.Random(7)
     junk = [rng.randrange(65536) for _ in range(3)]
-    for group in ('+-.,', 'mIVj', '[]<>', '(){}', 'PQ{}', '?!<>', '%&{}', '[?!]'):
+    for group in ('+-.,', 'mIVj', '[]<>', '(){}', 'PQ{}', '?!<>', '%&{}', '[?!]', 'U{}P'):
         alpha = [OP_CELL[c] for c in group] + junk
         ok &= _exhaustive(3, alpha, f"{group}+junk")
     # random single-IP self-modifying runs on larger tapes
@@ -796,6 +850,7 @@ def test_bijectivity():
         m.tape = [_rand_cell(rng) for _ in range(N)]
         ip = m.ips[0]
         ip.a, ip.b, ip.ix, ip.p = (rng.randrange(N) for _ in range(4))
+        ip.b_dir = rng.choice((1, -1))
         s0 = m.state()
         m.matches()                          # cache built before the writes
         for _ in range(500):
@@ -815,7 +870,8 @@ def noisy_multi_ip_roundtrip(rounds, n_ips=2, N=400, rate=5000, seed=3,
     rng = random.Random(seed)
     m = Machine(N)
     m.tape = [_rand_cell(rng) for _ in range(N)]
-    m.ips = [IP(*(rng.randrange(N) for _ in range(4))) for _ in range(n_ips)]
+    m.ips = [IP(*(rng.randrange(N) for _ in range(4)), b_dir=rng.choice((1, -1)))
+             for _ in range(n_ips)]
     m.set_noise(rate, 0, N - 1, seed=seed, blocks=blocks)
     s0 = m.state()
     stale = 0
@@ -976,6 +1032,73 @@ def test_one_brackets():
                       "stop on the next nonzero cell; compress loop; reverse")
 
 
+def test_b_dir():
+    """A program that moves and tests b runs mirrored when the IP's b_dir
+    is -1: on the mirror image of the data, b ends on the mirror image
+    of where it ends with b_dir = +1, and the data comes out mirrored.
+    `U` flips the direction and is its own inverse."""
+    ok = True
+    rng = random.Random(9)
+    # b-walks, b-tests, P/Q and both XORs with a parked on a constant
+    prog = '%}&.}}P{{{Q(})}P,}}}.%{&P'
+    code = assemble(prog)
+    D, W, N = 36, 20, 96                   # data window D..D+W-1, margins of 8 compared too
+    for trial in range(20):
+        data = [hamming_encode(rng.choice((0, 0, 7, 300, 1023))) for _ in range(W)]
+        data[0] = data[W - 1] = hamming_encode(1)       # sentinels: walks stay in the window
+        data[2] = hamming_encode(5)                     # b starts on a nonzero cell
+        mirror = lambda k, bd: D + k if bd > 0 else D + W - 1 - k
+        runs = []
+        for bd in (1, -1):
+            m = Machine(N)
+            m.tape[0:len(code)] = code
+            m.poke(80, 77 + trial)                      # a's constant, outside the window
+            for k, v in enumerate(data):
+                m.tape[mirror(k, bd)] = v
+            m.invalidate()
+            ip = m.ips[0]
+            ip.a, ip.b, ip.b_dir = 80, mirror(2, bd), bd
+            s0 = m.state()
+            n = m.run(200, stop_at=len(code))
+            runs.append((n, ip.p, ip.b, ip.b_dir, m.tape[80],
+                         [m.tape[mirror(k, bd)] for k in range(-8, W + 8)],
+                         _rev(m, n, s0)))
+        f, g = runs
+        ok &= f[0] == g[0] and f[1] == g[1] == len(code) and f[3] == 1 and g[3] == -1
+        ok &= g[2] == 2 * D + W - 1 - f[2] and f[4] == g[4] and f[5] == g[5]
+        ok &= f[6] and g[6]
+    # U: flips the flag; U } U } is a net no-op on b; reverses exactly
+    m = Machine(16)
+    m.tape[0:4] = assemble('U}U}')
+    m.ips[0].b = 8
+    s0 = m.state()
+    m.run(2)
+    ok &= m.ips[0].b == 7 and m.ips[0].b_dir == -1
+    m.run(2)
+    ok &= m.ips[0].b == 8 and m.ips[0].b_dir == 1 and _rev(m, 4, s0)
+    ok &= assemble('bflip') == assemble('U') == [OP_CELL['U']]
+    return _check(ok, "b_dir: 20 random mirrored walks (b1[ b> ]b1, b0[ ]b0, P/Q, "
+                      "XORs) land b on the mirror cell with the data mirrored and "
+                      "reverse exactly; U flips the flag and is self-inverse")
+
+
+def test_insert_remove():
+    """insert / remove keep every head on its cell and are inverses."""
+    ok = True
+    m = Machine(16)
+    m.tape = [hamming_encode(k) for k in range(16)]
+    m.invalidate()
+    m.ips = [IP(a=3, b=10, ix=15, p=5), IP(a=12, b=0, ix=11, p=10)]
+    s0 = m.state()
+    m.insert(10, [0xFFFF, 0, 0])
+    ok &= m.N == 19 and m.tape[10:13] == [0xFFFF, 0, 0]
+    ok &= m.ips[0].tup() == (3, 13, 18, 5, 1) and m.ips[1].tup() == (15, 0, 14, 13, 1)
+    ok &= m.matches() == match_table(m.tape)
+    ok &= m.remove(10, 3) == [0xFFFF, 0, 0] and m.state() == s0
+    return _check(ok, "insert / remove: heads at or past the splice move with "
+                      "their cells, match cache rebuilt, exact inverses")
+
+
 def test_ix_ops():
     ok = True
     # boundary test idiom: m the cell into a zero scratch, +, IF-ZERO
@@ -1109,6 +1232,8 @@ def run_tests(long=False):
     ok &= test_barriers()
     ok &= test_b_brackets()
     ok &= test_one_brackets()
+    ok &= test_b_dir()
+    ok &= test_insert_remove()
     ok &= test_ix_ops()
     print("== fb1d8 examples on 16-bit cells ==")
     ok &= test_examples()
@@ -1130,8 +1255,8 @@ commands:
   set ADDR PAYLOAD    store clean codeword   raw ADDR HEX    store raw 16-bit
   flip ADDR BIT       XOR one bit            asm ADDR TEXT   assemble ops at ADDR
                       (TEXT: symbols and/or names, e.g.  asm 0 [a a> a+ a< ]a)
-  head I h ADDR       move head h (a b ix p) of IP I
-  addip A B IX P      add an IP              rmip I          remove IP I
+  head I h ADDR       move head h (a b ix p) of IP I; h = b_dir sets its flag (1 or -1)
+  addip A B IX P [D]  add an IP (D: b_dir)   rmip I          remove IP I
   noise RATE [LO HI [SEED]]   configure noise (flips per 1M rounds; 0 = off)
   ops                 list opcodes           names           op symbols and names
   test                run test suite
@@ -1224,10 +1349,14 @@ def repl():
                     m.set_cell((addr + i) % m.N, c)
                 show()
             elif cmd == 'head':
-                setattr(m.ips[int(args[0])], args[1], int(args[2]) % m.N)
+                if args[1] == 'b_dir':
+                    m.ips[int(args[0])].b_dir = 1 if int(args[2]) >= 0 else -1
+                else:
+                    setattr(m.ips[int(args[0])], args[1], int(args[2]) % m.N)
                 show()
             elif cmd == 'addip':
-                m.ips.append(IP(*(int(x) % m.N for x in args[:4])))
+                m.ips.append(IP(*(int(x) % m.N for x in args[:4]),
+                                b_dir=(1 if len(args) < 5 or int(args[4]) >= 0 else -1)))
                 show()
             elif cmd == 'rmip':
                 del m.ips[int(args[0])]
