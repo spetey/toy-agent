@@ -11,7 +11,7 @@
   Own JavaScript interpreter, checked against fb1d.py (see "verify" in the
   M2 notes of the port plan).  Authored or modified by Claude, 2026-09-28 v0.1;
   2026-09-30 v0.2: P/Q ops, fixed-stomach gadget.
-  2026-10-02 v0.3: "next cell" stops once per partner cell (it searched for a
+  2026-10-02 v0.3: "step" by visit stops once per partner cell (it searched for a
   pre-v0.2 label, so each click ran the 200000-step cap).
   Cell editor: `^n` really flips bit n (it was flipped twice), and selecting a
   cell without changing it no longer re-encodes it as a clean codeword.
@@ -35,7 +35,7 @@
   2026-10-12 v0.9: several IPs, as fb1d.py: a round steps every IP in order and
   back undoes them in reverse order; the "dual" example is M3's pair of gadgets
   (programs/fb1d-immunity-m3.py).  The IP box picks which IP the status line,
-  inspector, jump prediction and "one pass" / "next cell" follow; its heads are
+  inspector, jump prediction and the visit and pass units follow; its heads are
   the filled dots and the solid IP outline, the other IP's are hollow / dashed.
   Noise covers both code blocks.  Checked against fb1d.py on the dual tape: the
   same flips, 4200 rounds, identical tape and heads, exact reversal.
@@ -66,6 +66,29 @@
   the first op of an eat / dirty block (L is always 1, so the old L-based count
   would miss them); buildOutward takes the program, the food function and these
   marks as options.
+  2026-12-01 v0.14: the status line no longer wraps (white-space: pre), and each
+  IP's stomach, L and counts go on their own line under its heads, so the status
+  box has a constant height (reserved with room for the horizontal scrollbar a long
+  line brings) and the tape does not jump while you scroll; the
+  left column no longer grows to fit a wide line (min-width: 0 on the grid items);
+  the "fold runs" tooltip describes what it folds now (the garbage trail, the
+  zeros ahead of b, far food); a folded fuel region is drawn as rows of `per`
+  widths with an address on every row (it was one wrapping line with one address),
+  on a tinted block that keeps the tallest height it has needed, so the code rows
+  below it stay put as the trail and the food fold and unfold.  The tape is built
+  off-document and swapped in at once, and the segment list scrolls itself rather
+  than calling scrollIntoView, so stepping no longer snaps the page to the top.
+  The cell under an IP's ix is boxed in teal (paler for the other IP), so the
+  sweep over the partner's code can be followed at a glance.
+  2026-12-03 v0.15: one column.  The transport (back, step, x n, play, play backward,
+  speed) sits under the tape and moves by a chosen unit: step, visit (until the
+  followed IP's ix is on its next partner cell: the start of the next WORK block) or
+  pass (until the IP is back at the start of its outer loop); "next cell" and "one
+  pass" are gone, being "step" by visit and by pass.  Inspector, Program segments
+  and Semantics are collapsible panels under the tape (state remembered); the
+  transport and the Inspector form a dock that sticks to the bottom of the window
+  while the tape is above it.  "per row" is auto by default: as many cells as fit
+  the window, re-laid on resize, so the tape never scrolls sideways.
 -->
 <style>
   :root {
@@ -83,12 +106,22 @@
   header { display: flex; align-items: center; gap: 16px; padding: 10px 16px;
            border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
   header .sub { color: var(--muted); font-size: 13px; }
-  main { display: grid; grid-template-columns: 1fr 360px; gap: 14px; padding: 14px 16px; }
-  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
-  section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
-                  padding: 10px 12px; margin-bottom: 14px; }
-  section.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em;
-                     color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  main { display: grid; grid-template-columns: 1fr; gap: 14px; padding: 14px 16px; }
+  main > * { min-width: 0; }   /* the column never grows to fit a wide status line or tape; they scroll inside */
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+           padding: 10px 12px; margin-bottom: 14px; }
+  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em;
+              color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  details.panel > summary { list-style: none; cursor: pointer; user-select: none; }
+  details.panel > summary::-webkit-details-marker { display: none; }
+  details.panel > summary h2 { display: inline; margin: 0; }
+  details.panel > summary::before { content: '\25B8  '; color: var(--muted); font-size: 13px; }
+  details.panel[open] > summary::before { content: '\25BE  '; }
+  details.panel:not([open]) { padding-bottom: 10px; }
+  details.panel > summary + * { margin-top: 8px; }
+  #dock { position: sticky; bottom: 0; z-index: 5; background: var(--bg); padding-top: 6px; margin-bottom: 14px; }   /* transport + inspector: right under the tape, pinned at the bottom of the window while the tape is above */
+  #dock .panel { margin-bottom: 6px; box-shadow: 0 -2px 8px rgba(0,0,0,.06); }
+  #dock > :last-child { margin-bottom: 0; }
   .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .controls button, .controls input, .controls select, button {
     font: inherit; padding: 4px 10px; border: 1px solid #bbb; border-radius: 6px;
@@ -103,7 +136,9 @@
   button.primary:hover { background: #244f95; }
   button.on { background: #ffe9a8; border-color: #d0a000; }
   .status { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px;
-            margin-top: 8px; white-space: pre-wrap; }
+            margin-top: 8px; white-space: pre; overflow-x: auto; }
+            /* `pre`: the status line never wraps; updateStatus reserves the box's height (lines plus
+               a scrollbar) so neither wrapping nor the horizontal bar moves the panels below */
   .legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 12px; color: var(--muted); }
   .legend .namesw { font-weight: 600; color: var(--fg); cursor: pointer; }
   .legend span b { font-family: ui-monospace, Menlo, monospace; font-size: 14px; }
@@ -121,9 +156,7 @@
   .cell.pblock { background: var(--pblock); }
   .cell.fuel { background: var(--fuel); }
   .cell.food { background: #fdebd0; }
-  .row.wrap { flex-wrap: wrap; align-content: flex-start; }   /* a fuel region: its folds reflow inside the block */
-  .row.wrap .cell { margin-bottom: 4px; }
-  .row.wrap { margin-bottom: 0; }
+  .block { background: #f4f2ea; border-radius: 6px; padding: 4px 4px 0; margin: 0 0 6px; }   /* a folded fuel region: rows of `per` widths, each with its address; min-height keeps the code rows below from moving */
   .cell.fold { width: 55px; cursor: default; border-style: dashed; }
   .cell.fold .v { font-size: 11px; font-weight: 500; }
   .cell.fold .lab { font-size: 8.5px; color: #666; max-width: 53px; }
@@ -145,6 +178,8 @@
   .cell .heads i.x.o { border-color: var(--head-x); } .cell .heads i.p.o { border-color: var(--head-p); }
   .cell.ip { outline: 2px solid var(--head-p); outline-offset: -1px; }
   .cell.ip2 { outline: 2px dashed var(--head-p); outline-offset: -1px; }
+  .cell.ixc { box-shadow: inset 0 0 0 3px var(--head-x); background: #d8f3f3; }     /* under the current IP's ix: the cell it is checking */
+  .cell.ixc2 { box-shadow: inset 0 0 0 3px #9fd6d6; background: #e8f7f7; }          /* under the other IP's ix */
   .cell.sel { box-shadow: 0 0 0 2px var(--sel) inset; }
   .cell.partner { background: var(--partner); }
   .cell.dirty { background: var(--dirty); border-color: #d04040; }
@@ -213,7 +248,7 @@
     <span><b class="op-bound">~</b> boundary</span>
     <span><b class="op-nop">&middot;</b> no-op</span>
     <span><i class="dot" style="background:var(--head-a)"></i> a &nbsp;<i class="dot" style="background:var(--head-b)"></i> b &nbsp;
-          <i class="dot" style="background:var(--head-x)"></i> ix &nbsp;<i class="dot" style="background:var(--head-p)"></i> IP
+          <i class="dot" style="background:var(--head-x)"></i> ix (its cell boxed in teal) &nbsp;<i class="dot" style="background:var(--head-p)"></i> IP
           &nbsp;<i class="dot" style="background:#fff;border:2px solid var(--head-b)"></i> hollow: another IP's</span>
     <span><i class="dot" style="background:var(--dirty);border:1px solid #d04040"></i> nonzero syndrome</span>
   </span>
@@ -226,19 +261,10 @@
     <div class="controls">
       <label>example <select id="exampleSel"></select></label>
       <button id="btnReset" title="reload the example from scratch">reset</button>
-      <label id="ipSelWrap" hidden title="the IP the status line, inspector, jump prediction, one pass and next cell follow">IP <select id="ipSel"></select></label>
+      <label id="ipSelWrap" hidden title="the IP the status line, inspector, jump prediction and the visit / pass units follow">IP <select id="ipSel"></select></label>
       <span style="width:8px"></span>
-      <button id="btnBack" title="step back (deductive)">&#9664; back</button>
-      <button id="btnStep" class="primary" title="step forward">step &#9654;</button>
-      <span class="combo"><button id="btnStepN" title="take this many steps">step &times;</button><input id="nSteps" type="number" value="10" min="1" title="number of steps (Enter runs them)"></span>
-      <button id="btnCell" title="run to the start of the next WORK block (next partner cell)">next cell</button>
-      <button id="btnLoop" title="run until the IP returns to the start of the outer loop body">one pass</button>
       <span class="combo"><button id="btnRunTo" title="run until the IP reaches this address">run to p =</button><input id="runTo" type="number" value="0" min="0" title="target address (Enter runs)"></span>
       <span class="combo"><button id="btnGoStep" title="step forward or back until the step counter reads this number">go to step</button><input id="goStep" type="number" value="0" title="step number (Enter goes there)"></span>
-      <span style="width:8px"></span>
-      <button id="btnPlay">&#9654; play</button>
-      <button id="btnPlayBack">&#9664; play backward</button>
-      <label>speed <input id="speed" type="range" min="0" max="100" value="35"></label>
     </div>
     <div class="controls" style="margin-top:6px">
       <button id="btnNoise" title="random bit flips in the partner block, reversible with back">noise off</button>
@@ -257,8 +283,8 @@
     <h2>Tape</h2>
     <div class="controls" style="margin-bottom:8px">
       <label>view <input id="viewLo" type="number" value="0" min="0"> to <input id="viewHi" type="number" value="64" min="1"></label>
-      <label>per row <input id="perRow" type="number" value="32" min="8" max="64"></label>
-      <label title="collapse runs of four or more identical fuel cells with no head within two cells into one cell: value and count"><input type="checkbox" id="foldToggle"> fold runs</label>
+      <label title="cells per row; empty = as many as fit the window (the tape then never scrolls sideways)">per row <input id="perRow" type="number" value="" placeholder="auto" min="8" max="256"></label>
+      <label title="fold each gadget's garbage trail behind b into one cell, the zeros ahead of b into one, and food beyond the next two runs run by run (value and count), so both gadgets and the growing ends fit on one screen"><input type="checkbox" id="foldToggle"> fold runs</label>
       <span style="width:8px"></span>
       <span>selected: <b id="selAddr">none</b></span>
       <label>bit <input id="flipBit" type="number" value="5" min="0" max="15" style="width:52px"></label>
@@ -277,6 +303,48 @@
     </div>
     <div id="tape"></div>
   </section>
+
+
+<div id="dock">
+  <div class="panel" id="transportPanel">
+    <div class="controls" id="transport">
+      <label title="the unit the buttons and play move by: one step (one round of every IP); one visit (until the followed IP's ix has moved on to the next partner cell, the start of the next WORK block); one pass (until the followed IP is back at the start of its outer loop, its ix having swept the whole partner block)">by <select id="unitSel"><option value="step">step</option><option value="visit">visit</option><option value="pass">pass</option></select></label>
+      <button id="btnBack" title="one unit back (deductive)">&#9664; back</button>
+      <button id="btnStep" class="primary" title="one unit forward">step &#9654;</button>
+      <span class="combo"><button id="btnStepN" title="this many units forward">&times;</button><input id="nSteps" type="number" value="10" min="1" title="number of units (Enter runs them)"></span>
+      <span style="width:8px"></span>
+      <button id="btnPlay">&#9654; play</button>
+      <button id="btnPlayBack">&#9664; play backward</button>
+      <label>speed <input id="speed" type="range" min="0" max="100" value="35"></label>
+    </div>
+  </div>
+  <details class="panel" id="inspectorPanel" open>
+    <summary><h2>Inspector</h2></summary>
+    <div id="inspector">hover a cell</div>
+  </details>
+</div>
+  <details class="panel" id="segmentsPanel">
+    <summary><h2>Program segments</h2></summary>
+    <div id="segments"></div>
+  </details>
+  <details class="panel" id="semanticsPanel">
+    <summary><h2>Semantics</h2></summary>
+    <div class="note">Cells are 16-bit Hamming(16,11) words: 11 payload bits, 5 parity bits. The op is chosen from the raw payload by the [11,6,4] opcode code: one flipped payload bit still gives the same op, two give a no-op, and parity bits never affect fetch. Each step executes tape[p] then p += 1.
+
+<b class="op-a">&lt; &gt;</b> <b class="op-b">{ }</b> <b class="op-x">B A</b>  move a, b, ix by one ({ } move b against / along the IP's direction flag; <b class="op-b">U</b> flips it)
+<b class="op-inc">- +</b>  payload of tape[a] &minus;1 / +1 (parity kept valid)     <b class="op-inc">Q P</b>  the same on tape[b]
+<b class="op-xor">.</b> tape[b] ^= tape[a]   <b class="op-xor">,</b> tape[a] ^= tape[b]   (raw 16 bits; no-op if a = b)
+<b class="op-ix">m</b> tape[a] ^= tape[ix]      <b class="op-ix">I</b> tape[a] ^= syndrome5(tape[ix])
+<b class="op-ix">V</b> tape[a] ^= 1 &lt;&lt; syndrome4(tape[ix])      <b class="op-ix">j</b> tape[ix] ^= tape[a]   (no-op if a = ix)
+<b class="op-br">[</b> if payload(tape[a]) &ne; 0: jump to matching ]   <b class="op-br">]</b> if payload(tape[a]) &ne; 0: jump to matching [
+<b class="op-brb">( )</b>  the same, testing tape[b]; own matching stack
+
+<b>Names</b> (type either form; separate names with spaces; # starts a comment):
+<b class="op-a">a&lt; a&gt;</b> <b class="op-b">b&lt; b&gt;</b> <b class="op-x">i&lt; i&gt;</b> = &lt; &gt; { } B A    <b class="op-inc">a- a+ b- b+</b> = - + Q P
+<b class="op-xor">b^=a a^=b</b> = . ,    <b class="op-ix">a^=i i^=a syn mask</b> = m j I V    <b class="op-br">a0[ ]a0</b> <b class="op-brb">b0[ ]b0</b> = [ ] ( )   (0: the value that lets the IP in and out)    <b class="op-b">bflip</b> = U
+
+A block enters only when the tested cell is zero and repeats while it is nonzero. A <b class="op-bound">~</b> cell (payload 2047) is a barrier: brackets never pair across it. A write to the IP's own cell is a no-op. Every step is a bijection, so <i>back</i> is deductive.</div>
+  </details>
 
   <section class="panel">
     <h2 id="codeTitle">Code (editable)</h2>
@@ -299,35 +367,6 @@
     </div>
     <div class="authmsg" id="authMsg"></div>
     <div class="note" id="note"></div>
-  </section>
-</div>
-
-<div>
-  <section class="panel">
-    <h2>Inspector</h2>
-    <div id="inspector">hover a cell</div>
-  </section>
-  <section class="panel">
-    <h2>Program segments</h2>
-    <div id="segments"></div>
-  </section>
-  <section class="panel">
-    <h2>Semantics</h2>
-    <div class="note">Cells are 16-bit Hamming(16,11) words: 11 payload bits, 5 parity bits. The op is chosen from the raw payload by the [11,6,4] opcode code: one flipped payload bit still gives the same op, two give a no-op, and parity bits never affect fetch. Each step executes tape[p] then p += 1.
-
-<b class="op-a">&lt; &gt;</b> <b class="op-b">{ }</b> <b class="op-x">B A</b>  move a, b, ix by one ({ } move b against / along the IP's direction flag; <b class="op-b">U</b> flips it)
-<b class="op-inc">- +</b>  payload of tape[a] &minus;1 / +1 (parity kept valid)     <b class="op-inc">Q P</b>  the same on tape[b]
-<b class="op-xor">.</b> tape[b] ^= tape[a]   <b class="op-xor">,</b> tape[a] ^= tape[b]   (raw 16 bits; no-op if a = b)
-<b class="op-ix">m</b> tape[a] ^= tape[ix]      <b class="op-ix">I</b> tape[a] ^= syndrome5(tape[ix])
-<b class="op-ix">V</b> tape[a] ^= 1 &lt;&lt; syndrome4(tape[ix])      <b class="op-ix">j</b> tape[ix] ^= tape[a]   (no-op if a = ix)
-<b class="op-br">[</b> if payload(tape[a]) &ne; 0: jump to matching ]   <b class="op-br">]</b> if payload(tape[a]) &ne; 0: jump to matching [
-<b class="op-brb">( )</b>  the same, testing tape[b]; own matching stack
-
-<b>Names</b> (type either form; separate names with spaces; # starts a comment):
-<b class="op-a">a&lt; a&gt;</b> <b class="op-b">b&lt; b&gt;</b> <b class="op-x">i&lt; i&gt;</b> = &lt; &gt; { } B A    <b class="op-inc">a- a+ b- b+</b> = - + Q P
-<b class="op-xor">b^=a a^=b</b> = . ,    <b class="op-ix">a^=i i^=a syn mask</b> = m j I V    <b class="op-br">a0[ ]a0</b> <b class="op-brb">b0[ ]b0</b> = [ ] ( )   (0: the value that lets the IP in and out)    <b class="op-b">bflip</b> = U
-
-A block enters only when the tested cell is zero and repeats while it is nonzero. A <b class="op-bound">~</b> cell (payload 2047) is a barrier: brackets never pair across it. A write to the IP's own cell is a no-op. Every step is a bijection, so <i>back</i> is deductive.</div>
   </section>
 </div>
 </main>
@@ -639,8 +678,8 @@ function buildDual() {
     note: 'M3: two copies of the gadget, two IPs.  IP0 runs A (code ' + A.code + '-' + (A.trail - 1) + ') and its ix scans B\'s block ' +
           B.lead + '-' + B.trail + '; IP1 runs B (code ' + B.code + '-' + (B.trail - 1) + ') and scans A\'s block 0-' + A.trail + '.\n' +
           'Each IP has its own stomach [s g] and garbage trail from L (' + A.L0 + ' and ' + B.L0 + ').  The IP box picks the IP that the status line,\n' +
-          'inspector and "one pass" / "next cell" follow; its heads are filled dots, the other IP\'s hollow.  A step is one round: both IPs move.\n' +
-          'Try: click a cell of either code block, "flip bit of sel", then "one pass": the other IP repairs it (its b moves +2, leaving [mask, 1]).\n' +
+          'inspector and the visit and pass units follow; its heads are filled dots, the other IP\'s hollow.  A step is one round: both IPs move.\n' +
+          'Try: click a cell of either code block, "flip bit of sel", then "step" by pass: the other IP repairs it (its b moves +2, leaving [mask, 1]).\n' +
           'Noise covers both code blocks.  A pass is about 4100 rounds for each IP; they run in lockstep until one of them corrects something.' };
 }
 
@@ -685,7 +724,7 @@ function buildAgent(opts = {}) {
           'each correction two; at the pass end b looks ' + d + ' cells ahead and, if that cell is not zero, eats one run: its ' + K + ' cells become\n' +
           'zeros and the run value ends up in the moult cell (L = value+1 instead of 1).  "food" turns on the free-food conveyor: at a pass\n' +
           'start with fewer than two runs of food ahead of b, the region shifts so b is back at its first cell and the tail is refilled.\n' +
-          'Try: "one pass" ' + K + ' times and watch the first eat (b walks to the food and back); with noise on, corrections eat the zeros faster.' };
+          'Try: "step" by pass ' + K + ' times and watch the first eat (b walks to the food and back); with noise on, corrections eat the zeros faster.' };
 }
 
 // ------------------------------------------------------------ the M4c agent (programs/fb1d-agent-m4c.py)
@@ -734,7 +773,7 @@ function buildOutward(opts = {}) {
           'Each side: ' + zeros + ' zeros, then runs of ' + K + ' food cells (orange).  The tape is a ring: its top end, past the ~ wall at ' + seam +
           ', is the far end of A\'s side, drawn here before address 0 with negative addresses.  "grow" (on) adds ' + GROW_BY +
           ' cells to a side when\nfewer than ' + GROW_MARGIN + ' lie ahead of its b at a pass start, continuing the food sequence; back undoes growths too, so ' +
-          'everything is reversible and there is no conveyor.\nTry: "one pass" ' + K + ' times and watch both eats (A\'s b walks left to its food); ' +
+          'everything is reversible and there is no conveyor.\nTry: "step" by pass ' + K + ' times and watch both eats (A\'s b walks left to its food); ' +
           'play at full speed for a minute to see the tape grow at both ends.' };
 }
 
@@ -796,8 +835,8 @@ function buildAnylength() {
           'tests whether that cell is food and, if it is, eats the next run: b walks to its first cell F, the rest of the run is XORed ' +
           'to zeros, b comes back to F and steps to F+1, which the P makes the new L = 1.  F keeps its value in the trail, so an eat\n' +
           'nets k - 2 zeros and runs must be at least 4 long.  L is always 1 at a pass start; eats and corrections are counted when the IP ' +
-          'enters the blocks.  Growth as in "outward".\nTry: "one pass" ' + (zeros + 1) + ' times (or play) and watch the first eat at the ' +
-          'pass end; flip a bit in a code block and "one pass" to see a correction eat through chk2.' });
+          'enters the blocks.  Growth as in "outward".\nTry: "step" by pass ' + (zeros + 1) + ' times (or play) and watch the first eat at the ' +
+          'pass end; flip a bit in a code block and "step" by pass to see a correction eat through chk2.' });
 }
 // distance of IP k's b from its L0 along its side (null if it is off the side), as fb1d-agent-m4c.py's b_pos
 function bPos(k) {
@@ -863,7 +902,7 @@ const EXAMPLES = {
         note: 'Layout: ~ gadget ~ [s g] L fuel... ~ partner (a copy of the gadget) ~.  The stomach s, g under head a is fixed.\n' +
               'Head b sits on L, the last garbage cell (always nonzero); it moves right +1 per pass (the moult) and +2 per\n' +
               'correction, leaving [mask, 1] behind.  ix rests on the partner\'s leading ~ at ' + pLead + ' and sweeps to ' + pTrail + ' and back.\n' +
-              'Try: click a partner cell, "flip bit of sel", then "next cell" repeatedly (or "one pass") and watch b and the trail.\n' +
+              'Try: click a partner cell, "flip bit of sel", then "step" by visit repeatedly (or "step" by pass) and watch b and the trail.\n' +
               'Red = nonzero syndrome: an error in the partner block, but also the mask cells in the trail (masks are not codewords).\n' +
               'A pass is ' + (2 * L + 3) + ' WORK visits, about 4100 steps; "play" at full speed takes a couple of seconds per pass.' };
     }
@@ -910,7 +949,7 @@ const EXAMPLES = {
       const W = 16, labels = { [W]: 'one', [W + 1]: 'sent' };
       for (let i = 0; i < 12; i++) labels[W + 2 + i] = 'bit' + i;
       return { a: W, b: W, ix: 0, p: 13, labels, viewHi: 32, loopStop: 1,
-        note: 'tape[16] = constant 1, tape[17] = sentinel, bits from 18 (LSB first). Starts at the final + (p = 13).\n"one pass" runs one increment.' };
+        note: 'tape[16] = constant 1, tape[17] = sentinel, bits from 18 (LSB first). Starts at the final + (p = 13).\n"step" by pass runs one increment.' };
     }
   },
   fib: {
@@ -927,7 +966,7 @@ const EXAMPLES = {
       for (let j = 1; j < 40; j++) { const s = D + 1 + 4 * j; if (s + 3 >= m.N) break;
         labels[s] = 'S' + j; labels[s + 1] = 't'; labels[s + 2] = 'c'; labels[s + 3] = 'd'; }
       return { a: D, b: D + 1, ix: 0, p: 0, labels, viewHi: D + 1 + 4 * 14, loopStop: 1,
-        note: 'K at ' + D + ', Z at ' + (D + 1) + ', slots of 4 [S t c d] from ' + (D + 5) + '. "one pass" computes the next number.' };
+        note: 'K at ' + D + ', Z at ' + (D + 1) + ', slots of 4 [S t c d] from ' + (D + 5) + '. "step" by pass computes the next number.' };
     }
   },
 };
@@ -1282,10 +1321,11 @@ function describeCell(addr) {
 // ------------------------------------------------------------ rendering
 const cellEls = [];
 function buildTape() {
-  const tapeEl = $('tape'); tapeEl.innerHTML = ''; cellEls.length = 0;
+  const tapeEl = document.createDocumentFragment(); cellEls.length = 0;   // built off-document and swapped in at once:
+                                                                            // emptying #tape first shrank the page and snapped the scroll to the top
   const lo = Math.max(minLogical(), +$('viewLo').value || 0);
   const hi = Math.min(seamOf() + 1, Math.max(lo + 1, +$('viewHi').value || 64));
-  const per = Math.max(8, Math.min(64, +$('perRow').value || 32));
+  const per = perRow();
   needRebuild = false;
   // display items: single cells, or (with fold runs on) a fold of several cells shown
   // as one item.  On a gadget's side (sides: its L0 and direction) the whole garbage
@@ -1331,8 +1371,9 @@ function buildTape() {
     items.push({ i });
   }
   // rows hold `per` cell widths; a fold is two cells wide.  With fold runs on, each
-  // fuel region (trail, zeros, food) is one wrapping block of fixed minimum height, so
-  // its folds grow and shrink without moving the code rows below it.
+  // fuel region (trail, zeros, food) is a block of such rows, each row with its own
+  // address; the block keeps the tallest height it has had (per example and block
+  // number), so its folds grow and shrink without moving the code rows below it.
   const width = it => it.i === undefined ? 2 : 1;
   const isFuel = it => it.i === undefined || inRegion('fuel', it.i);
   const blockEnd = start => {                          // one past the last fuel item of the block at `start`
@@ -1340,38 +1381,59 @@ function buildTape() {
     for (let k = start; k < items.length; k++) { if (isFuel(items[k])) { gap = 0; end = k + 1; } else if (++gap > 3) break; }
     return end;
   };
-  for (let start = 0; start < items.length;) {
-    const row = document.createElement('div'); row.className = 'row';
-    const first = items[start];
-    const ad = document.createElement('div'); ad.className = 'addr'; ad.textContent = first.i !== undefined ? logical(first.i) : first.lo; row.appendChild(ad);
-    let used = 0, k = start;
-    const wrapTo = foldOn && isFuel(first) ? blockEnd(start) : 0;
-    if (wrapTo) row.classList.add('wrap');
-    for (; k < items.length && (wrapTo ? k < wrapTo : used + width(items[k]) <= per); k++) {
-      const it = items[k];
-      used += width(it);
-      if (it.i === undefined) {
-        const n = it.hi - it.lo + 1, c = document.createElement('div');
-        const garbage = it.key === 'garbage';
-        c.className = 'cell data fold ' + (!garbage && FOOD_CELLS.has(it.v) ? 'food' : 'fuel');
-        c.innerHTML = '<div class="seg-tick"></div><div class="v"></div><div class="lab"></div><div class="heads"></div>';
-        c.children[1].textContent = garbage ? 'garbage' : it.v === 0 ? '0' : C2P[it.v];
-        c.children[2].textContent = '×' + n + ' cells';
-        c.title = n + ' cells, addresses ' + it.lo + ' to ' + it.hi + (garbage ? ': the garbage trail behind b (trace cells, masks and markers)'
-                  : ', all ' + (it.v === 0 ? 'zero' : 'payload ' + C2P[it.v]) + (FOOD_CELLS.has(it.v) ? ' (food)' : ''));
-        row.appendChild(c); continue;
-      }
-      const i = it.i;
-      const c = document.createElement('div'); c.className = 'cell'; c.dataset.addr = i;
+  const makeCell = it => {
+    if (it.i === undefined) {
+      const n = it.hi - it.lo + 1, c = document.createElement('div');
+      const garbage = it.key === 'garbage';
+      c.className = 'cell data fold ' + (!garbage && FOOD_CELLS.has(it.v) ? 'food' : 'fuel');
       c.innerHTML = '<div class="seg-tick"></div><div class="v"></div><div class="lab"></div><div class="heads"></div>';
-      c.addEventListener('mouseenter', () => onHover(i));
-      c.addEventListener('mouseleave', () => onHover(null));
-      c.addEventListener('click', e => onClick(i, e));
-      row.appendChild(c); cellEls[i] = c;
+      c.children[1].textContent = garbage ? 'garbage' : it.v === 0 ? '0' : C2P[it.v];
+      c.children[2].textContent = '×' + n + ' cells';
+      c.title = n + ' cells, addresses ' + it.lo + ' to ' + it.hi + (garbage ? ': the garbage trail behind b (trace cells, masks and markers)'
+                : ', all ' + (it.v === 0 ? 'zero' : 'payload ' + C2P[it.v]) + (FOOD_CELLS.has(it.v) ? ' (food)' : ''));
+      return c;
     }
+    const i = it.i;
+    const c = document.createElement('div'); c.className = 'cell'; c.dataset.addr = i;
+    c.innerHTML = '<div class="seg-tick"></div><div class="v"></div><div class="lab"></div><div class="heads"></div>';
+    c.addEventListener('mouseenter', () => onHover(i));
+    c.addEventListener('mouseleave', () => onHover(null));
+    c.addEventListener('click', e => onClick(i, e));
+    cellEls[i] = c;
+    return c;
+  };
+  const fillRow = (k, to) => {                         // one row of up to `per` widths from items[k], returns [row, next k]
+    const row = document.createElement('div'); row.className = 'row';
+    const first = items[k];
+    const ad = document.createElement('div'); ad.className = 'addr'; ad.textContent = first.i !== undefined ? logical(first.i) : first.lo; row.appendChild(ad);
+    for (let used = 0; k < to && used + width(items[k]) <= per; k++) { used += width(items[k]); row.appendChild(makeCell(items[k])); }
+    return [row, k];
+  };
+  const exName = $('exampleSel').value, blocks = [];
+  let blockNo = 0;
+  for (let start = 0; start < items.length;) {
+    const to = foldOn && isFuel(items[start]) ? blockEnd(start) : 0;
+    if (!to) { const [row, k] = fillRow(start, items.length); tapeEl.appendChild(row); start = k; continue; }
+    const block = document.createElement('div'); block.className = 'block';
+    let lines = 0, k = start;
+    while (k < to) { const [row, k2] = fillRow(k, to); block.appendChild(row); k = k2; lines++; }
+    tapeEl.appendChild(block);
+    const key = exName + ':' + blockNo++;
+    blockLines[key] = Math.max(blockLines[key] || 0, lines);
+    blocks.push({ block, key, lines });
     start = k;
-    tapeEl.appendChild(row);
   }
+  $('tape').replaceChildren(tapeEl);
+  for (const { block, key, lines } of blocks)            // laid out now: hold each block at the tallest it has been
+    if (blockLines[key] > lines) block.style.minHeight = (block.getBoundingClientRect().height / lines * blockLines[key]) + 'px';
+}
+const blockLines = {};                                 // the most rows each folded fuel block has needed, per example
+let statusLines = 0;                                   // lines in the status box, for its reserved height
+function perRow() {                                   // cells per row: the box's number, or as many as fit the tape's width
+  const v = +$('perRow').value;
+  if (v >= 8) return Math.min(256, Math.round(v));
+  const w = $('tape').clientWidth - 46 - 8;             // minus the address column (.addr) and a block's padding; a cell is 27px + 1px margin
+  return Math.max(8, Math.floor((w + 1) / 28));
 }
 let foldOn = false;
 try { foldOn = localStorage.getItem('fb1d-workbench-fold') === '1'; } catch (e) {}
@@ -1406,6 +1468,7 @@ function updateCells() {
     m.ips.forEach((ip, k) => {
       const o = k === m.cur ? '' : ' o';
       if (i === ip.p) c.classList.add(k === m.cur ? 'ip' : 'ip2');
+      if (i === ip.ix) c.classList.add(k === m.cur ? 'ixc' : 'ixc2');
       heads += (i === ip.a ? '<i class="a' + o + '"></i>' : '') + (i === ip.b ? '<i class="b' + o + '"></i>' : '') +
                (i === ip.ix ? '<i class="x' + o + '"></i>' : '') + (i === ip.p ? '<i class="p' + o + '"></i>' : '');
     });
@@ -1431,17 +1494,22 @@ function updateStatus() {
     if (k === m.cur) return;
     const sg = segmentAt(ip.p), so = stomachs[k];
     others += '\nIP' + k + (ipNames[k] ? ' (' + ipNames[k] + ')' : '') + ':  p=' + ip.p + '  a=' + ip.a + '  b=' + ip.b + (ip.bd < 0 ? ' (b walks left)' : '') + '  ix=' + ip.ix +
-              (so ? stom(so) + '   L=' + C2P[m.tape[ip.b]] + counts(k) : '') +
-              (sg ? '    in: ' + sg.label.trim() : '    outside the code');
+              (sg ? '    in: ' + sg.label.trim() : '    outside the code') +
+              (so ? '\n      ' + stom(so).trimStart() + '   L=' + C2P[m.tape[ip.b]] + counts(k) : '');
   });
   $('status').textContent =
     'step ' + m.steps + '    ' + who + 'p=' + m.p + '  a=' + m.a + '  b=' + m.b + (m.bd < 0 ? ' (b walks left)' : '') + '  ix=' + m.ix +
-    '    payload[a]=' + C2P[m.tape[m.a]] + '  payload[b]=' + C2P[m.tape[m.b]] + '  ix cell: ' + synText(m.tape[m.ix]).split(' (')[0] + fr + '\n' +
+    '    payload[a]=' + C2P[m.tape[m.a]] + '  payload[b]=' + C2P[m.tape[m.b]] + '  ix cell: ' + synText(m.tape[m.ix]).split(' (')[0] + (fr ? '\n      ' + fr.trimStart() : '') + '\n' +
     'next: ' + next + (markAt(m.p) ? '\nin your mark: ' + markAt(m.p).name : '') + (s ? '\nin segment: ' + s.label.trim()
       : halts() && m.p === codeEnd ? '\nFinished: the IP has reached the end of your code (' + m.steps + ' steps). back or play backward rewinds; reset starts again.'
       : halts() && m.p > codeEnd ? '\nThe IP is past the end of your code, running empty cells and data as ops. The run buttons won\'t go further; reset starts again.'
       : (!inCode(m.p) ? '\nIP is outside the code' : '')) + others +
     (foodFloor !== null && m.steps <= foodFloor ? '\nStep ' + foodFloor + ' is the last free-food refill: the tape before it is gone (the cheat is not reversible); reset to start over.' : '');
+  { // reserve the status box's height: its lines plus room for the horizontal scrollbar a long
+    // line brings, so the bar coming and going never moves the panels below
+    const st = $('status'), nl = st.textContent.split('\n').length;
+    if (nl !== statusLines) { statusLines = nl; st.style.minHeight = (nl * parseFloat(getComputedStyle(st).lineHeight) + 18) + 'px'; }
+  }
   const sr = selRange(), sl = selected === null ? null : labelOf(selected);
   $('selAddr').textContent = !sr ? 'none' : sr[0] === sr[1] ? logical(sr[0]) + (sl ? ' (' + sl + ')' : '') : logical(sr[0]) + '-' + logical(sr[1]) + ' (' + (sr[1] - sr[0] + 1) + ' cells)';
   $('noiseInfo').textContent = m.noise ? 'flips so far: ' + m.noise.total : '';
@@ -1467,7 +1535,11 @@ function updateSegments() {
     el.appendChild(d);
     off += len;
   });
-  if (cur) { const c = el.children[cur.i]; if (c) c.scrollIntoView({ block: 'nearest' }); }
+  if (cur) {                                             // keep the current segment visible in the list, scrolling the list
+    const c = el.children[cur.i];                        // only (scrollIntoView also scrolled the page when the list was off-screen)
+    if (c) { const r = c.getBoundingClientRect(), R = el.getBoundingClientRect();
+             if (r.top < R.top) el.scrollTop += r.top - R.top; else if (r.bottom > R.bottom) el.scrollTop += r.bottom - R.bottom; }
+  }
   const ms = notes().marks.slice().sort((x, y) => x.lo - y.lo);
   if (ms.length) {
     const h = document.createElement('div'); h.className = 'markhead'; h.textContent = 'your marks'; el.appendChild(h);
@@ -1533,7 +1605,7 @@ function onClick(addr, e) {
 
 // ------------------------------------------------------------ running
 // On the blank tape a program finishes when the IP reaches the end of its code.  The
-// run buttons (play, run to p, one pass, step N) stop there going forward and at
+// run buttons (play, run to p, step by any unit) stop there going forward and at
 // step 0 going backward, instead of wrapping round the tape and running it again.
 // Single step / back still go anywhere.
 const halts = () => exampleName === 'blank' && codeEnd > 0;
@@ -1574,10 +1646,31 @@ function stepFwd() {                                   // one round, then the pa
   });
 }
 function stepBack() { ungrowAll(); m.back(); }         // one round back (shrinking the tape first if it grew here)
-function runSteps(n, back) {
+let unit = 'step';                                      // what the transport moves by: step, visit or pass
+try { const u = localStorage.getItem('fb1d-workbench-unit'); if (['step', 'visit', 'pass'].includes(u)) unit = u; } catch (e) {}
+function setUnit(u) {
+  unit = u; $('unitSel').value = u;
+  try { localStorage.setItem('fb1d-workbench-unit', u); } catch (e) {}
+  $('btnStep').textContent = u + ' \u25B6';
+  $('btnStepN').title = 'this many ' + u + (u === 'pass' ? 'es' : 's') + ' forward';
+}
+function advanceUnit(back) {                            // one step / visit / pass of the followed IP, no redraw; returns the steps taken
+  const stop = () => back ? (atStart() || atFloor()) : finished();
+  if (stop()) return 0;
+  if (unit === 'step') { back ? stepBack() : stepFwd(); return 1; }
+  let n = 0;
+  if (unit === 'visit') {                               // to the next WORK block start (forward) or the previous one (back)
+    do { back ? stepBack() : stepFwd(); n++; const sg = segmentAt(m.p); if (sg && sg.off === 0 && isWorkStart(sg.label)) break; } while (n < 2e5 && !stop());
+  } else {                                              // to the start of the outer loop body
+    const p = loopStop();
+    do { back ? stepBack() : stepFwd(); n++; } while (m.p !== p && n < 2e6 && !stop());
+  }
+  return n;
+}
+function runSteps(n, back) {                            // n units
   for (let i = 0; i < n; i++) {
     if (back ? (atFloor() || (n > 1 && atStart())) : (n > 1 && finished())) break;
-    back ? stepBack() : stepFwd();
+    advanceUnit(back);
   }
   refresh();
 }
@@ -1593,11 +1686,6 @@ function goToStep(target, max = 2e6) {              // forward or back, by the s
   while (m.steps > target && !atStart() && !atFloor() && n++ < max) stepBack();
   refresh();
 }
-function runUntilSegment(test, max = 2e5) {            // next entry into a segment whose label passes test
-  let n = 0;
-  do { stepFwd(); n++; const s = segmentAt(m.p); if (s && s.off === 0 && test(s.label)) break; } while (n < max);
-  refresh(); return n;
-}
 // A WORK block (one partner cell) starts at its first `P`, labelled "...P: L += 1".
 // Its last `P` is labelled "...P: L += 1 / new L = 1", so match the end of the label.
 const isWorkStart = label => label.endsWith('P: L += 1');
@@ -1609,8 +1697,8 @@ function play(back) {
   (back ? $('btnPlayBack') : $('btnPlay')).textContent = '⏸ pause';
   const tick = () => {
     const sp = +$('speed').value;
-    const batch = sp < 50 ? 1 : Math.round(Math.pow(10, (sp - 50) / 20));  // 1 .. 316 per tick
-    for (let i = 0; i < batch && !done(); i++) back ? stepBack() : stepFwd();
+    const batch = unit !== 'step' || sp < 50 ? 1 : Math.round(Math.pow(10, (sp - 50) / 20));  // steps: 1 .. 316 per tick; a visit or pass: one per tick
+    for (let i = 0; i < batch && !done(); i++) advanceUnit(back);
     if (done()) stopPlay();
     refresh();
   };
@@ -1645,8 +1733,12 @@ $('btnStep').addEventListener('click', () => { stopPlay(); runSteps(1, false); }
 $('btnBack').addEventListener('click', () => { stopPlay(); runSteps(1, true); });
 $('btnStepN').addEventListener('click', () => { stopPlay(); runSteps(+$('nSteps').value || 1, false); });
 $('nSteps').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnStepN').click(); });
-$('btnCell').addEventListener('click', () => { stopPlay(); runUntilSegment(isWorkStart); });
-$('btnLoop').addEventListener('click', () => { stopPlay(); runUntil(loopStop(), false); });
+$('unitSel').addEventListener('change', () => setUnit($('unitSel').value));
+setUnit(unit);
+for (const d of document.querySelectorAll('details.panel')) {              // the collapsible panels remember their state
+  try { const v = localStorage.getItem('fb1d-workbench-open-' + d.id); if (v !== null) d.open = v === '1'; } catch (e) {}
+  d.addEventListener('toggle', () => { try { localStorage.setItem('fb1d-workbench-open-' + d.id, d.open ? '1' : '0'); } catch (e) {} });
+}
 $('btnRunTo').addEventListener('click', () => { stopPlay(); runUntil(+$('runTo').value || 0, false); });
 $('runTo').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnRunTo').click(); });
 $('btnGoStep').addEventListener('click', () => { stopPlay(); goToStep(Math.trunc(+$('goStep').value || 0)); });
@@ -1674,6 +1766,7 @@ const authSync = () => {
 $('viewLo').addEventListener('change', renderAll);
 $('viewHi').addEventListener('change', renderAll);
 $('perRow').addEventListener('change', renderAll);
+{ let t = null; window.addEventListener('resize', () => { if (+$('perRow').value >= 8) return; clearTimeout(t); t = setTimeout(renderAll, 120); }); }   // auto per row follows the window
 $('foldToggle').addEventListener('change', e => { foldOn = e.target.checked; try { localStorage.setItem('fb1d-workbench-fold', foldOn ? '1' : '0'); } catch (x) {} renderAll(); });
 $('foldToggle').checked = foldOn;
 $('btnFlip').addEventListener('click', () => {
@@ -1686,10 +1779,11 @@ $('btnBsel').addEventListener('click', () => { if (selected !== null) { m.b = se
 $('btnXsel').addEventListener('click', () => { if (selected !== null) { m.ix = selected; refresh(); } });
 $('btnPsel').addEventListener('click', () => { if (selected !== null) { m.p = selected; refresh(); } });
 document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-  if (e.key === 'ArrowRight' || e.key === 's') { stopPlay(); runSteps(1, false); }
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'ArrowRight' || e.key === 's') { stopPlay(); runSteps(1, false); }       // one unit
   if (e.key === 'ArrowLeft' || e.key === 'b') { stopPlay(); runSteps(1, true); }
-  if (e.key === 'n') { stopPlay(); runUntilSegment(isWorkStart); }
+  if (e.key === '1' || e.key === '2' || e.key === '3') setUnit(['step', 'visit', 'pass'][+e.key - 1]);
+  if (e.key === 'n') { stopPlay(); const u = unit; setUnit('visit'); runSteps(1, false); setUnit(u); }   // one visit whatever the unit
   if (e.key === ' ') { e.preventDefault(); play(false); }
 });
 $('namesToggle').addEventListener('change', e => setShowNames(e.target.checked));

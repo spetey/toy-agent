@@ -210,8 +210,15 @@ fb2d is a 2D reversible esoteric language where:
   nonzero syndrome, heads a/b/ix/IP, stomach cells labelled s/g/r, hover
   inspector with the raw bits (parity bits and a flipped bit marked),
   Hamming diagnosis and jump prediction, click a cell to
-  edit or flip a bit, "next cell" / "one pass", reversible noise (over
-  both code blocks on the dual example).
+  edit or flip a bit, reversible noise (over both code blocks on the
+  dual example). The transport bar under the tape (back, step, × n,
+  play, play backward, speed) moves by a chosen unit: step, visit
+  (until the followed IP's ix is on its next partner cell) or pass
+  (until the IP is back at the top of its outer loop); keys 1/2/3
+  pick the unit, arrows step by it. The cell under each IP's ix is
+  boxed in teal. One column: Inspector (sticky at the bottom of the
+  window while the tape is above), Program segments and Semantics
+  are collapsible panels under the tape.
   The "blank" example is for writing your own programs: code, data
   (`20=5,6,7,8`, `40=300^6`, `0^1`) and heads (`a=20 b=30 ix=40`)
   fields build a fresh tape; the fields are remembered in the browser;
