@@ -291,14 +291,21 @@ remains the main line, as the one with a route to reproduction.
 
 A second question was whether the spontaneous replicators of
 "Computational Life" would appear in a soup of random programs in the
-reversible 1D language. The answer worked out on paper is that they
-cannot in the paper's form: an XOR copy written over a random neighbour
-scrambles it, so replicators can spread only into zeros, and a
-reversible soup can hold no more replicators than it started with
-zeros. The experiment worth running starts from random programs plus a
-zero reservoir. It is scoped in
-[fb1d-soup-feasibility.md](fb1d-soup-feasibility.md) and has not been
-run.
+reversible 1D language. An argument made beforehand
+([fb1d-soup-feasibility.md](fb1d-soup-feasibility.md)) said no: an XOR
+copy written over a random neighbour scrambles it, so replicators can
+spread only into zeros, and a fully reversible soup that starts random
+stays random. The experiment was then run, on the 8-bit language fb1d8
+with the paper's own code as the baseline
+([fb1d-soup-results.md](fb1d-soup-results.md)). BFF made its transition
+in 2 of 8 runs. The reversible soup did nothing in any run. Adding a
+reservoir of all-zero programs, up to three quarters of the soup, did
+not help, because random programs dirtied the zeros within about ten
+epochs. Hand-written replicators seeded at 1% died out within a few
+hundred epochs, where the same seeding in BFF took over the soup. The
+prediction had been a replicator phase limited by the supply of zeros.
+What was measured is that the zeros are spoiled before anything can use
+them.
 
 ## Universality, Proved
 

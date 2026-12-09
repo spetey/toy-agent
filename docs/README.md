@@ -51,7 +51,9 @@ at the time and some describe versions that have since been replaced.
 | [fb1d8_notes.md](fb1d8_notes.md) | fb1d8: a small 8-bit reversible, valid-everywhere language on a tape, and why it works |
 | [fb1d-port-plan.md](fb1d-port-plan.md) | Porting the agent to one dimension: the 16-bit language, layout, milestones, open questions |
 | [fb1d-m4-metabolism-design.md](fb1d-m4-metabolism-design.md) | Metabolism and hunger in the 1D agent, and eating runs of any length |
-| [fb1d-soup-feasibility.md](fb1d-soup-feasibility.md) | Would the "Computational Life" soup produce replicators in a reversible language? An information argument, a reversible soup protocol, and the experiment to run (not yet run) |
+| [fb1d-soup-summary.md](fb1d-soup-summary.md) | The "Computational Life" soup on a reversible language, in four pages: the paper, what was expected, what was measured (no replicators). Also as [PDF](fb1d-soup-summary.pdf) |
+| [fb1d-soup-results.md](fb1d-soup-results.md) | The full results: baseline, random soups, zero reservoirs, seeded replicators, the 16-bit pilot, what was not checked |
+| [fb1d-soup-feasibility.md](fb1d-soup-feasibility.md) | The argument made before the experiment: a reversible copy needs zeros, and a reversible soup that starts random stays random |
 
 ## Older material
 

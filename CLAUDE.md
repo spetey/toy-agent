@@ -1170,11 +1170,15 @@ range check using existing ops. For now, hardcode sweep ranges.
   1D family is a queue and not a population; a 1D IP cannot cross its
   own garbage trail; fb2d has NOP lanes and room beside the parent. The
   fb2d gates are the fixed number of IPs and head capture. The
-  "Computational Life" soup on fb1d has been analysed but NOT run
-  (`docs/fb1d-soup-feasibility.md`): XOR copy needs zeros, and a
-  bijective epoch bounds the replicator fraction by the zero fraction.
-  Do not write that soups "produced no replicators"; that is a
-  prediction. fb1d is for working out mechanisms.
+  "Computational Life" soup was run on fb1d8 (M6, 2026-12-05,
+  `docs/fb1d-soup-results.md`): no replicators from random soups under
+  either protocol, none with zero reservoirs of 10% to 75%, and 1%
+  seeded hand-built replicators extinct within a few hundred epochs,
+  while BFF in the authors' code transitions and its seeded replicators
+  take over. Untested: a continuously fed reservoir, a sturdier
+  replicator. The README's "Relation to Computational Life" states
+  these results; keep it in step with the results doc. fb1d is for
+  working out mechanisms.
 - **Turing-completeness proofs (2026-12)**: the old sketch is replaced
   by `docs/turing-completeness.md`. The fb2d proof deliberately uses
   head positions, not cell values, as counters, so 16-bit cells and

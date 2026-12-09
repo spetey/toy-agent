@@ -261,30 +261,63 @@ et al., ["Computational Life"](https://arxiv.org/abs/2406.19108)
 reversible.
 
 In "Computational Life", self-replicators emerge spontaneously from a
-soup of random programs and take over the soup. That result cannot
-carry over unchanged to a reversible language, and the reason is an
-argument, not a failed run. In BFF a copy overwrites its destination.
-In a reversible language a copy is an XOR, which reproduces the source
-only in cells that are already zero; written over a random neighbour it
-scrambles the neighbour and copies nothing. So the only replication
-reaction is "replicator + zeros → two replicators", and the same
-instructions run against an identical copy turn it back into zeros. If
-the soup's pairing and noise are made reversible too, each epoch is a
-one-to-one map on the whole soup, and the share of the soup that can
-ever become replicators is bounded by the share that started as zeros.
-Zeros are the food. In the original paper they were a poison.
+soup of random programs and take over the soup. We ran the same
+experiment on a reversible language, using the authors' own code
+([cubff](https://github.com/paradigms-of-intelligence/cubff)) for the
+baseline and for the protocol. No replicators emerged, and replicators
+put in by hand died out.
 
-The interesting experiment is therefore a soup of random programs plus
-a reservoir of zeros: does a replicator phase appear while the
-reservoir is used up, and how large does it get? It has been scoped but
-not yet run; see
-[`docs/fb1d-soup-feasibility.md`](docs/fb1d-soup-feasibility.md).
+The language was fb1d8, the 8-bit reversible sibling of BFF: the same
+ten instructions, except that a copy is an XOR and nothing can be
+overwritten. Soups of $2^{16}$ programs ran for up to 16,384 epochs:
+
+| Soup | BFF | Reversible fb1d8 |
+|---|---|---|
+| Random programs | 2 of 8 runs made the transition to replicators, in line with the paper | Nothing, in any of 6 runs: every program stays unique and the soup stays incompressible |
+| Random programs plus 10% to 75% all-zero programs | not run | No replicator ever detected; random programs write into the all-zero ones and halve their number within 4 to 12 epochs |
+| 1% hand-written replicators added | Take over 81% to 93% of the soup | Extinct within 350 epochs in every run, at every level of zeros |
+
+The reason is that copying is no longer free. In BFF a copy overwrites
+its destination, so a replicator can turn any neighbour into itself. A
+reversible copy is an XOR, which reproduces the source only in cells
+that are already zero; written over a random neighbour it makes junk.
+So a reversible replicator needs a zero partner, and zeros are exactly
+what random programs spoil first. The hand-written replicator needs
+about a third of its partners to be clean zeros just to break even, and
+the soup falls below that almost at once. In the original paper zeros
+were a poison; here they are the food, and everything eats them.
+
+![Seeded replicators in the reversible soup against BFF](programs/soup/results/replicators_vs_z.png)
+
+*Left: the share of the nonzero programs that are replicators, after
+1% of the soup is seeded with them by hand. In BFF (magenta) they take over. In the reversible language they
+die out, whatever fraction $z$ of the soup starts as zeros. Right: the
+replicator share never comes near the ceiling that the supply of zeros
+allows (dotted line).*
+
+There is also a general argument behind the first row. If the soup's
+pairing and noise are made reversible as well, each epoch is a
+one-to-one map on the whole soup, and a uniformly random soup then
+stays uniformly random for ever. The run with that protocol showed
+exactly this.
+
+The caveats matter. The tested replicator was written by hand, is 11
+symbols long, and is fragile; an exhaustive search of programs up to 8
+symbols found no exact replicator. The zeros were all supplied at the
+start. A steady inflow of
+zeros, or a replicator that seeks out clean partners, was not tried and
+is the open question. A short account is in
+[`docs/fb1d-soup-summary.md`](docs/fb1d-soup-summary.md), the full
+numbers in [`docs/fb1d-soup-results.md`](docs/fb1d-soup-results.md),
+and the code in `programs/soup/`.
 
 The Wikivore comes at the question from the other end: a designed agent
 that maintains itself on a substrate where every copy and every
 correction must be paid for. It does not replicate and did not emerge.
-Whether spontaneous emergence and thermodynamic constraint can be had
-together is open. Some notes on the paper are in
+The soup result says why design was needed: on a substrate with no free
+erasure, a replicator must also win its zeros, which is the Wikivore's
+metabolism. Whether that combination can arise without a designer is
+open. Some notes on the paper are in
 [`docs/computational-life-notes.md`](docs/computational-life-notes.md).
 
 ## Documentation

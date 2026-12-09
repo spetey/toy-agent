@@ -141,14 +141,16 @@ Questions to ask at that point:
   agent's size (a few hundred instructions per copy) is far above what
   could plausibly form by chance, so the route probably runs through
   much smaller self-maintainers, possibly on a simpler language.
-- **The reversible soup.** The direct test is the experiment of
-  "Computational Life" on the reversible 1D language. An analysis
-  ([fb1d-soup-feasibility.md](fb1d-soup-feasibility.md)) shows that the
-  original result cannot recur as it stands: a copy can only go into
-  zeros, and in a fully reversible soup the replicators can never
-  outnumber the zeros it began with. The experiment to run is random
-  programs plus a zero reservoir, watching for a replicator phase that
-  lasts while the reservoir does. It has not been run yet.
+- **The reversible soup, continued.** The direct test has been run:
+  the experiment of "Computational Life" on the reversible 1D language
+  ([fb1d-soup-results.md](fb1d-soup-results.md)). No replicators
+  emerged, with or without a starting reservoir of zeros, and
+  hand-written replicators died out, because random programs spoil the
+  zeros that a reversible copy needs. Two things were not tried and are
+  the natural next experiments: zeros that arrive continuously instead
+  of all at the start, and a replicator that seeks out clean partners
+  or defends its zeros. The second is the Wikivore's problem seen from
+  the other side.
 
 ## Theory and measurement
 

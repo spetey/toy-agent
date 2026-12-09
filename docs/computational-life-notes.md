@@ -88,8 +88,11 @@ replicators. This means:
 
 ## The same experiment on a reversible language
 
-Worked out later for the 1D language fb1d, in
-[fb1d-soup-feasibility.md](fb1d-soup-feasibility.md). In short: a
-reversible copy is an XOR, so a replicator can spread only into zeros,
-and in a fully reversible soup the replicators can never outnumber the
-zeros the soup began with. No soup has been run yet.
+Run in 2026-12 on the 8-bit reversible language fb1d8, with a small
+pilot on 16-bit fb1d. No replicators emerged, with or without a
+reservoir of zeros, and hand-written replicators seeded into the soup
+died out; BFF under the same code and settings made its transition. A
+reversible copy is an XOR and works only into zeros, and random
+programs spoil the zeros first. Summary:
+[fb1d-soup-summary.md](fb1d-soup-summary.md). Full results:
+[fb1d-soup-results.md](fb1d-soup-results.md).

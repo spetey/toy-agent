@@ -287,8 +287,10 @@ needs in order to stay out of equilibrium, and Aguilera and
 Barandiaran's "Thermina", a minimal model of autonomous agency in
 stochastic thermodynamics. The language descends from the BFF of
 Agüera y Arcas et al., whose "Computational Life" shows
-self-replicators emerging spontaneously on an irreversible substrate;
-the README says how the two projects relate.
+self-replicators emerging spontaneously on an irreversible substrate.
+The same experiment on a reversible language produced none, because a
+reversible copy needs zeros and random programs spoil them first; the
+README says more, and how the two projects relate.
 
 ## References
 
