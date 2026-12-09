@@ -86,25 +86,78 @@ fb2d is a 2D reversible esoteric language where:
 - **`fb1d.py`** — fb1d: the 16-bit Hamming extension of fb1d8 that
   hosts the 1D Wikivore (M1 to M4 of `docs/fb1d-port-plan.md` done).
   fb2d's cells and raw-payload fetch, heads a/b/ix/p per IP, ops
-  `< > { } B A - + . , m I V j [ ] ( ) P Q ? ! % &` (`( )` test tape[b]
+  `< > { } B A - + . , m I V j [ ] ( ) P Q ? ! % & U` (`( )` test tape[b]
   and `P Q` count on it, added in M2; `? !` and `% &` are the
   `a1[ ]a1` / `b1[ ]b1` families that enter on nonzero and repeat while
-  zero, added in M4), boundary cells as bracket-matching
+  zero, added in M4; `{ }` move b against / along the IP's `b_dir`
+  flag and `U` flips it, added for M4c so two identical gadgets can
+  face opposite ways), boundary cells as bracket-matching
   barriers, multi-IP, NoisePool noise over one address range or several
   equal-length blocks (`set_noise(..., blocks=[(lo, hi), ...])`, M3).
   The bracket match table is cached incrementally (sorted list of
   bracket and barrier addresses); edit the tape via `set_cell` / `flip`
   / `poke` or call `invalidate()`. Program text may also spell ops by
   readable names (`a< a>` `b< b>` `i< i>` `a- a+` `b- b+` `b^=a a^=b`
-  `a^=i i^=a` `syn mask` `a0[ ]a0` `b0[ ]b0` `a1[ ]a1` `b1[ ]b1`, space
-  separated) with `#` comments; the cells are identical either way.
+  `a^=i i^=a` `syn mask` `a0[ ]a0` `b0[ ]b0` `a1[ ]a1` `b1[ ]b1` `bflip`,
+  space separated) with `#` comments; the cells are identical either
+  way.  The fb1d op table is also in `docs/isa.md` ("fb1d: the 1D Subset").
+  `Machine.insert` / `remove` splice cells in and out, moving the heads
+  with their cells (the growing tape of M4c).
   REPL: `python3 fb1d.py` (`load immunity` for the M2 gadget, `load
-  dual` for the M3 pair, `load agent` for the M4 agent; `names` lists
-  the names).
+  dual` for the M3 pair, `load agent` for the M4 agent, `load m4c` for
+  the outward-facing pair, `load m4b` for the any-length-runs agent;
+  `names` lists the names).
   Tests: `python3 fb1d.py --test [--long]`. Decisions and per-milestone
   model recommendations are in the port plan.
+- **`programs/fb1d-agent-m4b.py`** — M4b: the M4c pair eating food
+  runs of any length k ≥ 4 (★ current 1D flagship, 2026-11-26). Same
+  layout, `b_dir`, growing tape and seam as M4c (imported from it), but
+  M4's hunger lookahead, pass-end eat, unflag and dump moult are
+  replaced by the per-consumption check of
+  `docs/fb1d-m4-metabolism-design.md` ("Next: runs of any length"):
+  before every move of `b` onto a fresh cell a check block tests
+  whether that cell is food and, if so, eats the next run (walk to its
+  first cell F, `r = v`, XOR the rest to zeros up to the next run's
+  first cell M, restore M, back to F, `r = 0`, `b` to F+1, flag
+  uncomputed by `(-)` from `b` standing on a zero, `P` makes F+1 the
+  new `L = 1`). CHK2 (tests L+2, 29 ops) sits in M2's dirty block
+  (`[ <IVj+ > CHK2 < }.,} > ]`, three copies), CHK (tests L+1, 27 ops)
+  before the moult (`> CHK < }P`); 228 code cells per gadget (M4: 185),
+  clean pass 8738 rounds. An eat leaves F = v and F+1 = 1 in the trail
+  and nets k − 2 zeros, so k ≥ 4; 1-cell runs are fatal; no limit on
+  corrections per pass other than food. Food: runs of random length
+  4..12, values 189/250/380/639 with neighbouring runs different, no
+  separators, a deterministic function of the distance from L0 via a
+  32-bit LCG (`Food` class; the same sequence in `fb1d.html`), so
+  growth stays reversible. `L = 1` at every pass start (`REST_L`);
+  eats and corrections are counted when an IP fetches the first op of
+  an eat / dirty block (`mark_ops`), which the MTTF harness and the
+  workbench use. Tests (layout, clean passes with eats, an eat, runs of
+  exactly 4 work and runs of 3 or 2 break on a correction's eat,
+  growth with A's b wrapping past 0, every single-bit error, 20 and 60
+  corrections in one pass with no zeros ahead, live partner cell, noise
+  at 300 and 200 per 1M with growth, exact reversal across growth,
+  starvation without growth): `python3 programs/fb1d-agent-m4b.py
+  [--quick]`. MTTF: see the port plan, "M4b status".
+- **`programs/fb1d-agent-m4c.py`** — M4c: the M4 agent on the
+  opposite-facing pair (superseded by M4b, which imports its layout and
+  growing tape). Layout
+  `food <- zeros garbage L0 | sA gA rA | ~A~ ~B~ | sB gB rB | L0 garbage zeros -> food`:
+  the same 185-cell program in both gadgets, A's stomach and fuel left
+  of its code, A's `b` walking left (IP A built with `b_dir = -1`),
+  both `ix` scanning the partner rightward as in M3. The tape grows
+  with seeded food at both ends: heads wrap, so a `~` wall at the top
+  of the tape is the seam where B's side ends and A's far cells begin
+  (in reverse order); `grow(m, lay, i)` at an IP's pass start adds
+  4K = 60 cells there when fewer than 3K = 45 lie ahead of that b,
+  logged so `ungrow` / `step_back` shrink the tape exactly. No
+  conveyor; the whole run is reversible. Tests (M4's list on the new
+  layout plus growth with A's b wrapping past 0 and exact reversal
+  across growth): `python3 programs/fb1d-agent-m4c.py [--quick]`.
+  MTTF matches M4 seed for seed (port plan, "M4c status").
 - **`programs/fb1d-agent-m4.py`** — M4: the M3 pair plus metabolism
-  and hunger (★ current 1D flagship). Stomach `[s g r]`; after `L` the
+  and hunger (both gadgets facing right, free-food conveyor; superseded
+  by M4c but its program is what M4c runs). Stomach `[s g r]`; after `L` the
   fuel region holds zeros and then food in runs of K=15 identical cells
   (payloads 189/250/380/639). At every pass end the gadget looks d=15
   cells ahead of `b` and, if that cell is nonzero, eats one run: `b`
@@ -126,17 +179,22 @@ fb2d is a 2D reversible esoteric language where:
   both blocks at once, errors on the partner's executing cell mid-pass,
   300/1M noise over both blocks, exact reversal):
   `python3 programs/fb1d-immunity-m3.py [--quick]`.
-- **`programs/fb1d-mttf.py`** — MTTF harness for the M4 agent (default,
-  free food on; `--no-free-food` starves it) or the M3 pair (`--agent
-  m3`), ported from `compare-agents-mttf.py`: invariant-based failure
-  detection (ip/a/b/ix escaped, cycle timeout, stomach dirty, L wrong,
-  ix not home, zero starved), first persistent code damage, and the
-  "coincidence" diagnostic (a second flip on an already-flipped cell
-  within two passes before the failure). `--fb2d-narrow` runs the fb2d
-  narrow agent in the same pool for a side-by-side table;
-  `--no-barriers` turns the wall rule off. Recorded runs:
-  `programs/fb1d-mttf-results.csv` (M3 vs fb2d, 2026-10-12),
-  `programs/fb1d-mttf-m4-food.csv` and `-nofood.csv` (M4, 2026-10-13).
+- **`programs/fb1d-mttf.py`** — MTTF harness for the M4c agent
+  (default, growing tape; `--no-grow --fuel 90` starves it), the M4b
+  agent (`--agent m4b`, growing tape, eats and corrections counted at
+  the blocks' first ops), the M4 agent (`--agent m4`, conveyor on;
+  `--no-free-food` starves it) or the M3 pair (`--agent m3`), ported
+  from `compare-agents-mttf.py`:
+  invariant-based failure detection (ip/a/b/ix escaped, cycle timeout,
+  stomach dirty, L wrong, ix not home, zero starved), first persistent
+  code damage, and the "coincidence" diagnostic (a second flip on an
+  already-flipped cell within two passes before the failure).
+  `--fb2d-narrow` runs the fb2d narrow agent in the same pool for a
+  side-by-side table; `--no-barriers` turns the wall rule off. Recorded
+  runs: `programs/fb1d-mttf-results.csv` (M3 vs fb2d, 2026-10-12),
+  `programs/fb1d-mttf-m4-food.csv` and `-nofood.csv` (M4, 2026-10-13),
+  `programs/fb1d-mttf-m4c.csv` and `-m4c-nogrow.csv` (M4c, 2026-10-16),
+  `programs/fb1d-mttf-m4b.csv` (M4b, 2026-11-26).
   Run: `python3 programs/fb1d-mttf.py --help`
 - **`programs/fb1d-immunity-m2.py`** — M2: one fb1d gadget (106 cells)
   correcting a static partner block. fb2d layout: fixed stomach `[s g]`
@@ -155,15 +213,32 @@ fb2d is a 2D reversible esoteric language where:
   and the other IP's hollow) and "agent" (M4: food cells orange, a
   "food" button for the free-food conveyor, which is not reversible so
   back stops at the last refill, and per-IP counts of passes, eats,
-  corrections and refills in the status line). Color-coded ops, red for
+  corrections and refills in the status line) and "outward" (M4c: the
+  pair facing away from each other on a tape that grows at both ends;
+  a "grow" button, on by default, replaces "food"; growths are logged
+  so back shrinks the tape again; the far end of A's side is drawn
+  before address 0 with negative addresses). "fold runs" (Tape panel)
+  folds each gadget's garbage trail into one "garbage" cell, the zeros
+  ahead of b into one, and food beyond the next two runs run by run,
+  so both gadgets, their heads and the growing ends fit on one screen
+  and the code rows stay put. The status line shows an IP's b direction flag as "b walks
+  left". Color-coded ops, red for
   nonzero syndrome, heads a/b/ix/IP, stomach cells labelled s/g/r, hover
   inspector with the raw bits (parity bits and a flipped bit marked),
   Hamming diagnosis and jump prediction, click a cell to
-  edit or flip a bit, "next cell" / "one pass", reversible noise (over
-  both code blocks on the dual example).
+  edit or flip a bit, reversible noise (over both code blocks on the
+  dual example). The transport bar under the tape (back, step, × n,
+  play, play backward, speed) moves by a chosen unit: step, visit
+  (until the followed IP's ix is on its next partner cell) or pass
+  (until the IP is back at the top of its outer loop); keys 1/2/3
+  pick the unit, arrows step by it. The cell under each IP's ix is
+  boxed in teal. One column: Inspector (sticky at the bottom of the
+  window while the tape is above), Program segments and Semantics
+  are collapsible panels under the tape.
   The "blank" example is for writing your own programs: code, data
   (`20=5,6,7,8`, `40=300^6`, `0^1`) and heads (`a=20 b=30 ix=40`)
-  fields build a fresh tape; the fields are remembered in the browser.
+  fields build a fresh tape; the fields are remembered in the browser;
+  `bdir=-1` in the heads field makes the IP's `}` move b left.
   Your own notes: shift-click selects a range; "label" names a cell (or
   t0 t1 ... along a range) and "mark range" names and colours a range,
   listed under Program Segments.  On the blank tape they are the labels
@@ -657,10 +732,26 @@ python3 programs/fb1d-agent-m4.py          # ~2.5 min
 python3 programs/fb1d-agent-m4.py --quick  # ~40 s
 open fb1d.html                             # workbench: example "agent", "food" button
 
-# fb1d MTTF curves: M4 with free food (default), M4 starving, M3, and
-# side by side with the fb2d narrow agent (slow):
-python3 programs/fb1d-mttf.py --rates 100,200,300 --seeds 10               # M4, ~10 min
-python3 programs/fb1d-mttf.py --rates 200 --seeds 10 --no-free-food        # M4 starves
+# fb1d M4c agent (the pair facing outward, growing tape): M4's list on
+# the new layout, growth with A's b wrapping past address 0, exact
+# reversal across growth, starvation without growth:
+python3 programs/fb1d-agent-m4c.py         # ~2 min
+python3 programs/fb1d-agent-m4c.py --quick # ~40 s
+open fb1d.html                             # workbench: example "outward", "grow" button
+
+# fb1d M4b agent (food runs of any length >= 4, a check before every
+# consumption): M4c's list plus runs of exactly 4 vs 3 vs 2, and 20 / 60
+# corrections in one pass with no zeros ahead:
+python3 programs/fb1d-agent-m4b.py         # ~4 min
+python3 programs/fb1d-agent-m4b.py --quick # ~1 min
+open fb1d.html                             # workbench: example "anylength", "grow" button
+
+# fb1d MTTF curves: M4c with the growing tape (default), M4c starving,
+# M4b, M4 with the conveyor, M3, and side by side with the fb2d narrow agent:
+python3 programs/fb1d-mttf.py --rates 100,200,300 --seeds 10               # M4c, ~2 min on 9 cores
+python3 programs/fb1d-mttf.py --rates 200 --seeds 10 --no-grow --fuel 90   # M4c starves
+python3 programs/fb1d-mttf.py --agent m4b --rates 100,200,300 --seeds 10   # M4b, ~4 min
+python3 programs/fb1d-mttf.py --agent m4 --rates 100,200,300 --seeds 10    # M4, conveyor
 python3 programs/fb1d-mttf.py --agent m3 --rates 100,200,300 --seeds 10    # M3, ~1 min
 python3 programs/fb1d-mttf.py --rates 100,200,300 --seeds 10 --fb2d-narrow # + fb2d, ~45 min
 

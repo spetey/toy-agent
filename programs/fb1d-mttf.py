@@ -3,26 +3,37 @@
 fb1d-mttf.py -- Mean time to failure of the fb1d agent under noise,
 optionally side by side with the fb2d narrow agent.
 Authored or modified by Claude
-Version: 2026-10-12 v0.1; 2026-10-13 v0.2: --agent m4 (metabolism, free food)
+Version: 2026-10-12 v0.1; 2026-10-13 v0.2: --agent m4 (metabolism, free food);
+         2026-10-16 v0.3: --agent m4c (default; facing outward, growing tape);
+         2026-11-25 v0.4: --agent m4b (food runs of any length, per-consumption check)
 
-A trial runs the M4 agent (programs/fb1d-agent-m4.py: two gadgets that
-correct each other and eat) or the M3 pair (programs/fb1d-immunity-m3.py,
---agent m3) with bit-flip noise over both code blocks until an
-invariant breaks or the round budget runs out.  For m4 the free-food
-conveyor is applied at every pass start unless --no-free-food is given,
-in which case the agent starves once the food in its region is eaten
-(as fb2d's agent does without the cheat).  Failure causes (first one
-seen wins), ported from programs/compare-agents-mttf.py:
+A trial runs the M4c agent (programs/fb1d-agent-m4c.py: two gadgets that
+correct each other and eat, facing away from each other on a tape that
+grows with seeded food at both ends; the default), the M4b agent
+(programs/fb1d-agent-m4b.py, --agent m4b: the M4c layout with food runs
+of random length >= 4 and a check before every consumption instead of
+the lookahead; eats and corrections are counted at the blocks' first
+ops), the M4 agent
+(programs/fb1d-agent-m4.py, --agent m4: the same gadgets both facing
+right, fed by the free-food conveyor cheat) or the M3 pair
+(programs/fb1d-immunity-m3.py, --agent m3) with bit-flip noise over both
+code blocks until an invariant breaks or the round budget runs out.  For
+m4c and m4b the tape is extended at a gadget's pass start when its b nears
+the end of its side (reversible, no cheat) unless --no-grow is given; for m4
+the conveyor is applied at every pass start unless --no-free-food is
+given.  Without either the agent starves once the food on its side is
+eaten (as fb2d's agent does without the cheat).  Failure causes (first
+one seen wins), ported from programs/compare-agents-mttf.py:
 
   ip_escaped      an IP left its own code block
-  a_escaped       head a left the stomach (s, g; m4: s, g, r)
-  b_escaped       head b left the garbage trail / fuel
+  a_escaped       head a left the stomach (s, g; m4/m4c: s, g, r)
+  b_escaped       head b left the garbage trail / fuel of its side
   ix_escaped      ix left the partner's block
   cycle_timeout   no pass start for 4 clean-pass lengths
-  stomach_dirty   s or g (m4: or r) nonzero at a pass start
-  L_wrong         the last garbage cell is not 1 (m4: nor food+1) at a pass start
+  stomach_dirty   s or g (m4/m4c: or r) nonzero at a pass start
+  L_wrong         the last garbage cell is not 1 (m4/m4c: nor food+1) at a pass start
   ix_not_home     ix not on the partner's leading `~` at a pass start
-  zero_starved    b reached the end of the fuel region
+  zero_starved    b reached the end of the fuel region (its side, for m4c)
 
 Each trial also records the first *persistent code damage*: a cell of
 either block whose fetched op (or wall-ness) differs from the original
@@ -41,12 +52,19 @@ is printed too.
 
 Results go to programs/fb1d-mttf-last.csv (untracked) unless --csv says
 otherwise; programs/fb1d-mttf-results.csv is the recorded 2026-10-12
-comparison run (10 seeds, 10M rounds, fb1d and fb2d narrow).
+comparison run (10 seeds, 10M rounds, fb1d and fb2d narrow),
+fb1d-mttf-m4-food.csv / -nofood.csv the M4 runs of 2026-10-13,
+fb1d-mttf-m4c.csv the M4c run of 2026-10-16 and fb1d-mttf-m4b.csv the
+M4b run of 2026-11-25.  The CSV column `refills` counts conveyor refills
+for m4 and tape growths for m4c / m4b.
 
 Usage:
   python3 programs/fb1d-mttf.py --rates 300 --seeds 3 --max-rounds 300000  # smoke
-  python3 programs/fb1d-mttf.py --rates 100,200,300 --seeds 10              # M4 curve, free food
-  python3 programs/fb1d-mttf.py --rates 200 --seeds 10 --no-free-food       # M4 starves
+  python3 programs/fb1d-mttf.py --rates 100,200,300 --seeds 10              # M4c curve, growing tape
+  python3 programs/fb1d-mttf.py --rates 200 --seeds 10 --no-grow            # M4c starves
+  python3 programs/fb1d-mttf.py --agent m4b --rates 100,200,300 --seeds 10  # M4b curve, any-length runs
+  python3 programs/fb1d-mttf.py --agent m4 --rates 100,200,300 --seeds 10   # M4 curve, conveyor
+  python3 programs/fb1d-mttf.py --agent m4 --rates 200 --seeds 10 --no-free-food  # M4 starves
   python3 programs/fb1d-mttf.py --agent m3 --rates 100,200,300 --seeds 10   # M3 curve
   python3 programs/fb1d-mttf.py --rates 100,200,300 --seeds 10 --fb2d-narrow  # + fb2d
   python3 programs/fb1d-mttf.py --rates 300 --seeds 20 --no-barriers         # wall rule off
@@ -80,7 +98,9 @@ def _load(filename, modname):
     return mod
 
 
-AGENTS = {'m3': 'fb1d-immunity-m3.py', 'm4': 'fb1d-agent-m4.py'}
+AGENTS = {'m3': 'fb1d-immunity-m3.py', 'm4': 'fb1d-agent-m4.py', 'm4c': 'fb1d-agent-m4c.py',
+          'm4b': 'fb1d-agent-m4b.py'}
+GROWING = ('m4c', 'm4b')                  # agents on the growing tape
 _mods = {}
 
 
@@ -96,7 +116,7 @@ def fetch_class(v):
 
 
 def run_fb1d_trial(args):
-    seed, rate, max_rounds, fuel, barriers, agent, free_food = args
+    seed, rate, max_rounds, fuel, barriers, agent, feed = args
     mod = agent_module(agent)
     CLEAN_PASS = mod.CLEAN_PASS
     CHECK_EVERY = 2 * CLEAN_PASS          # periodic checks (and damage persistence)
@@ -106,6 +126,19 @@ def run_fb1d_trial(args):
     gad = lay.gadgets
     ips = m.ips
     starts = [g.p_start for g in gad]
+    growing = hasattr(mod, 'grow')        # m4c: sides with their own direction
+    if growing:
+        pos = lambda i: mod.b_pos(m, lay, i)                   # distance of b from L0 along its side
+        ahead = lambda i: lay.extent[i] - pos(i)               # cells to the end of the side
+        feed_fn = (lambda i: mod.grow(m, lay, i)) if feed else None
+    else:
+        pos = lambda i: ips[i].b - gad[i].L0 if gad[i].L0 <= ips[i].b <= gad[i].fuel_hi else None
+        ahead = lambda i: gad[i].fuel_hi - ips[i].b
+        feed_fn = (lambda i: mod.free_food(m, lay, i)) if feed else None
+    # m4b: eats and corrections are counted when an IP fetches the first op of
+    # an eat / dirty block (b's advance no longer tells them apart); the other
+    # agents count corrections from b's advance and eats from L = food + 1.
+    marks = mod.mark_ops(lay) if hasattr(mod, 'mark_ops') else None
     cells = [addr for lo, hi in lay.blocks() for addr in range(lo, hi + 1)]
     ref = {addr: fetch_class(m.tape[addr]) for addr in cells}
     rng = random.Random(seed)
@@ -120,8 +153,8 @@ def run_fb1d_trial(args):
     last_re = [0, 0]
     passes = [0, 0]
     corrections = [0, 0]
-    last_b = [ip.b for ip in ips]
-    refills = eats = 0
+    last_b = [pos(i) for i in range(2)]
+    refills = eats = 0                    # refills: conveyor refills (m4) or tape growths (m4c)
     flips = 0
     damaged_prev = set()
     damage_round, damage_detail = None, ''
@@ -159,15 +192,34 @@ def run_fb1d_trial(args):
         stop = min(next_flip, next_check, max_rounds)
         ip0, ip1 = ips
         p0, p1 = starts
+        if marks:
+            mk0, mk1 = marks
         while r < stop:
             m.step_all()
             r += 1
+            if marks:
+                k = mk0.get(ip0.p)
+                if k:
+                    if k == 'eat':
+                        eats += 1
+                    else:
+                        corrections[0] += 1
+                k = mk1.get(ip1.p)
+                if k:
+                    if k == 'eat':
+                        eats += 1
+                    else:
+                        corrections[1] += 1
             if ip0.p == p0 or ip1.p == p1:
                 for i in (0, 1):
                     if ips[i].p == starts[i]:
                         passes[i] += 1
                         last_re[i] = r
-                        corrections[i] += max(0, (ips[i].b - last_b[i] - 1) // 2)
+                        d = pos(i)
+                        if d is None:
+                            return result('b_escaped', f'IP{i} b={ips[i].b}')
+                        if not marks:
+                            corrections[i] += max(0, (d - last_b[i] - 1) // 2)
                         fs = mod.stomach_state(m, lay, i)
                         if fs is None:
                             return result('a_escaped', f'IP{i}')
@@ -178,10 +230,11 @@ def run_fb1d_trial(args):
                             return result('L_wrong', f'IP{i} L={fs[1]}')
                         if fs[4] != lay.partner(i).lead:
                             return result('ix_not_home', f'IP{i} ix={fs[4]}')
-                        eats += fs[1] != 1
-                        if free_food and mod.free_food(m, lay, i):
+                        if not marks:
+                            eats += fs[1] != 1
+                        if feed_fn and feed_fn(i):
                             refills += 1
-                        last_b[i] = ips[i].b
+                        last_b[i] = pos(i)
         if r == next_flip:
             addr, bit = cells[rng.randrange(len(cells))], rng.randrange(16)
             m.flip(addr, bit)
@@ -198,9 +251,9 @@ def run_fb1d_trial(args):
                     return result('ip_escaped', f'IP{i} p={ip.p}')
                 if ip.a not in (g.stomach() if hasattr(g, 'stomach') else (g.s, g.g)):
                     return result('a_escaped', f'IP{i} a={ip.a}')
-                if not g.L0 <= ip.b <= g.fuel_hi:
+                if pos(i) is None:
                     return result('b_escaped', f'IP{i} b={ip.b}')
-                if ip.b >= g.fuel_hi - 2:
+                if ahead(i) <= 2:
                     return result('zero_starved', f'IP{i}')
                 plo, phi = lay.partner(i).block()
                 if not plo <= ip.ix <= phi:
@@ -285,7 +338,8 @@ def summarize(results, rates, agents, fb1d_name='fb1d'):
         print(f"\n{'=' * 78}\nfb1d: first persistent code damage (miscorrected "
               f"2-bit error), per rate\n{'=' * 78}")
         print(f"{'rate':>6} | {'damaged':>7} | {'mean round':>12} {'median':>12} | "
-              f"{'flips':>7} {'corrections':>12} {'passes':>8} {'eats':>6} {'refills':>8}  (means per trial)")
+              f"{'flips':>7} {'corrections':>12} {'passes':>8} {'eats':>6} {'refills':>8}  "
+              f"(means per trial; refills = conveyor refills for m4, tape growths for m4c / m4b)")
         for rate in rates:
             rows = [x for x in fb if x['rate'] == rate]
             if not rows:
@@ -318,13 +372,17 @@ def main():
     ap.add_argument('--rates', default='100,200,300', help='flips per 1M rounds')
     ap.add_argument('--seeds', type=int, default=10, help='seeds 0..N-1')
     ap.add_argument('--max-rounds', type=int, default=10_000_000)
-    ap.add_argument('--agent', choices=sorted(AGENTS), default='m4',
-                    help='m4: metabolism + free food (default); m3: immunity only')
+    ap.add_argument('--agent', choices=sorted(AGENTS), default='m4c',
+                    help='m4c: facing outward, growing tape (default); m4b: m4c with food runs '
+                         'of any length >= 4 and a check before every consumption; m4: both '
+                         'facing right, free-food conveyor; m3: immunity only')
+    ap.add_argument('--no-grow', action='store_true',
+                    help='m4c / m4b without the growing tape: a finite side each, then starvation')
     ap.add_argument('--no-free-food', action='store_true',
                     help='m4 without the conveyor cheat: a finite fuel region, then starvation')
     ap.add_argument('--fuel', type=int, default=0,
-                    help='fuel cells per gadget (default: m4 150 with free food, otherwise '
-                         'enough for the budget)')
+                    help='fuel cells per gadget (default: the module\'s region when fed, '
+                         'otherwise enough for the budget)')
     ap.add_argument('--no-barriers', action='store_true',
                     help='Machine(barriers=False): walls do not stop bracket matching')
     ap.add_argument('--fb2d-narrow', action='store_true',
@@ -340,26 +398,35 @@ def main():
     workers = args.workers or max(1, (os.cpu_count() or 4) - 1)
     mod = agent_module(args.agent)
     CLEAN_PASS = mod.CLEAN_PASS
-    free_food = args.agent == 'm4' and not args.no_free_food
+    feed = ((args.agent == 'm4' and not args.no_free_food)
+            or (args.agent in GROWING and not args.no_grow))
     # fuel: 1 cell per pass + 2 per correction; corrections <= flips
     if args.fuel:
         fuel = args.fuel
-    elif free_food:
+    elif feed:
         fuel = None                                  # the module's default region
     else:
         fuel = (args.max_rounds // CLEAN_PASS
                 + 2 * int(args.max_rounds * max(rates) / 1e6) + 50)
+        if args.agent == 'm4b':
+            fuel = fuel * 3 // 2                     # an eat nets k - 2 of its k cells
     m, lay = mod.build(fuel=fuel)
     fuel = lay.fuel
     region = sum(hi - lo + 1 for lo, hi in lay.blocks())
     name = 'fb1d-' + args.agent
+    how = {'m3': '', 'm4': f", free food {'on' if feed else 'off'} (bite {lay.K}, lookahead {lay.d})",
+           'm4c': f", growing tape {'on' if feed else 'off'} (bite {lay.K}, lookahead {lay.d}; "
+                  f"+{getattr(mod, 'GROW_BY', 0)} cells when fewer than "
+                  f"{getattr(mod, 'GROW_MARGIN', 0)} lie ahead)",
+           'm4b': f", growing tape {'on' if feed else 'off'} (runs of {getattr(mod, 'KMIN', '?')}.."
+                  f"{getattr(mod, 'KMAX', '?')} cells, a check before every consumption; "
+                  f"+{getattr(mod, 'GROW_BY', 0)} cells when fewer than "
+                  f"{getattr(mod, 'GROW_MARGIN', 0)} lie ahead)"}[args.agent]
     print(f"{name} ({AGENTS[args.agent]}): {lay.code_len} ops per gadget, noise region "
-          f"{region} cells, {fuel} fuel cells per gadget, clean pass {CLEAN_PASS} rounds, "
-          f"barriers {'off' if args.no_barriers else 'on'}"
-          + (f", free food {'on' if free_food else 'off'} (bite {lay.K}, lookahead {lay.d})"
-             if args.agent == 'm4' else ''))
+          f"{region} cells, {fuel} fuel cells per gadget to start, clean pass {CLEAN_PASS} rounds, "
+          f"barriers {'off' if args.no_barriers else 'on'}" + how)
     tasks = [('fb1d', (seed, rate, args.max_rounds, fuel, not args.no_barriers,
-                       args.agent, free_food))
+                       args.agent, feed))
              for rate in rates for seed in range(args.seeds)]
     agents = [name]
     if args.fb2d_narrow:

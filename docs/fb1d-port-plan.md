@@ -1,7 +1,8 @@
 # Plan: porting the Wikivore to fb1d
 
 *2026-09-07, renamed 2026-09-25; M1 done 2026-09-25, M2 done 2026-09-26,
-M3 done 2026-10-12, M4 done 2026-10-13.  Naming: the 8-bit bracket language
+M3 done 2026-10-12, M4 done 2026-10-13, M4c (the outward-facing pair on a
+growing tape) done 2026-10-16.  Naming: the 8-bit bracket language
 formerly called RBFF is now **fb1d8** (`fb1d8.py`, `fb1d8.html`); the
 16-bit extension described here, formerly "RBFF-16", is **fb1d**
 (`fb1d.py`).  The April 2026 1D simulator that used to be `fb1d.py` is
@@ -210,7 +211,27 @@ comfortably under 1000 cells.
   line.  Checked against `fb1d.py` on the agent tape: three injected
   flips, free food on, 140 passes (1.0M rounds), identical tape-and-heads
   hash at every pass start, one refill each, and an eat pass reversed
-  exactly.
+  exactly.  v0.11 (2026-10-16): the per-IP b direction flag (`b_dir`,
+  shown in the status line as "b walks left"), the op `U` (`bflip`), and
+  `bdir=-1` in the blank example's heads field; checked against
+  `fb1d.py` on a 40-step mirrored walk with `U` and on the agent tape
+  (7300 rounds, three flips, 300 rounds reversed).  v0.12 (2026-10-16,
+  M4c): the "outward" example, with a "grow" button (on by default) in
+  place of "food"; the far end of A's side is drawn before address 0
+  with negative addresses, and the status line gives the tape size, both
+  sides' lengths and the growth count.  A "fold runs" option in the Tape
+  panel folds each gadget's garbage trail (home cell to `L`) into one
+  "garbage" cell with a count, the zeros ahead of `b` into one, and the
+  food beyond the next two runs run by run, cells near a head always
+  open; each fuel region is a block of its own so the code rows do not
+  move as the folds change.  (Steve's observation while reviewing: the
+  trail is mostly the constant 747, the frozen clean-pass trace of
+  2 x 373 visits + 1, so it is as compressible as food; only the mask
+  cells and markers of corrections carry information.)  Checked against
+  `fb1d.py` on the
+  outward tape: three flips, 120 passes (858k rounds, six growths, A's b
+  wrapping past 0), identical tape, heads, size and seam at every pass
+  start, and the whole run reversed exactly, growths included.
 - **MTTF harness**: port `compare-agents-mttf.py` logic: run to failure
   under a given rate, classify opcode corruption vs zero starvation,
   report mean and spread.  Same units as fb2d so numbers compare
@@ -663,6 +684,347 @@ mechanism and is independent of the choice.  The metabolism rework is
 designed (design doc, 2026-10-15) and paused by Steve's choice pending
 this question; building it is a day's work when wanted.
 
+### Decision (2026-10-16): the box for M4b and M5; the train is closed; the forager is the road beyond
+
+Worked through in a design session (no code written; the checks below
+were run in scratch scripts against `fb1d.py` and the M3 pair).
+
+**What was checked.**
+
+1. **A trail cannot be executed.**  The M3 pair under 300/1M noise for
+   600k rounds left A with a 315-cell trail of which 14 cells fetch as
+   live ops (`I`, `B`, `j`, `{`, and 4 brackets `!` `&`).  The source
+   is the trace: a moult cell frozen by a correction holds an odd
+   payload up to `4L+7`, and 19 of those 216 values are ops.  The 16
+   bumped-mask cells, the `1` markers and the clean-pass moult value
+   (431 at this `L`) are all NOP.  (Aside: food payloads 189 and 250
+   fetch as `A` and `B` in fb1d, so an eaten zone is not safe to
+   execute either.)  So an IP cannot walk over a trail, and a bracket
+   pair cannot span one (about one trail cell in a hundred is a bracket,
+   and a barrier in the span would empty the stack).
+2. **Every way of moving puts the trail between the IP and its copy.**
+   A copy is XOR into zeros, one cell per step with both heads present
+   (`[.>}]` with `a`/`b`, or `[>Am]` with `a` on the destination and
+   `ix` on the source), so it needs about `L+6` zeros in one piece, and
+   the only zeros a gadget has are ahead of `b`, beyond its trail.  The
+   IP reaches the copy either by walking (every cell between executes)
+   or by a bracket pair spanning the gap; both cross the trail.
+   Layouts tried and why they fail: copy ahead of `b` (the IP walks the
+   trail); a bracket chain `%`…`&` from the old block to the new (trail
+   brackets and the walls break it); `b` eating backward with the block
+   moving forward (the IP crosses only zeros, but the zeros the erase
+   returns land where `b` cannot use them, and the block can only move
+   into zeros that already exist, which is the infinite-zero cheat);
+   a reserve of zeros kept between the stomach and the trail (used up
+   by one move; the new block has none).  A move that erases the old
+   copy is otherwise zero-neutral (the `L+6` zeros reappear behind), a
+   nice accounting that does not help.
+3. **A non-counting trace was not found.**  The hazard would vanish if
+   `L` never counted.  But the dirty path's new `L` is born from a
+   fresh zero by the same closing write (`P`) that the clean path also
+   executes, so the clean path's `L` drifts by one per visit unless a
+   clean-only `Q` undoes it, and then the merge `(+)` sees `L-1`, which
+   must stay nonzero while the birth value is 1; the upward variant
+   (`P` clean-only, `Q` closing) is born at 2047 and wraps to 0 on the
+   next visit.  Several orderings were tried and all break at the merge
+   witness or at the wrap.  Not a proof; recorded so it is not retried
+   blindly.  If someone finds one, the train question reopens.
+4. **Heads cross trails, IPs do not.**  `(})` from a zero crosses a
+   nonzero stretch and stops on the next zero; `%}&` from a nonzero
+   crosses a zero stretch.  From inside a stretch of its own type a walk
+   moves exactly one cell (checked), so the sentence above, "a head can
+   traverse any tape by alternating the two walks", overstates it: a
+   head needs a cell of the opposite type at a known offset to start
+   from.  `b` can cross its own trail from the zero next to `L` or from
+   `r`; this is what makes the forager below possible.
+5. **Moving is not reproducing.**  fb1d and fb2d have a fixed number of
+   IPs; no op creates one, and a copy without an IP is dead code.
+   Reproduction in either language means recruiting an idle IP seeded
+   by the harness: a "cage", an IP bouncing between a `[` and a `]` on
+   a nonzero cell, with its heads parked at fixed offsets and its `ix`
+   on a wall-valued cell so the child can find its partner by a
+   wall-to-wall walk.  A parent copies itself around the cage and zeroes
+   the cage cell; the child's IP wakes inside the copy.  No IP crosses
+   garbage, so this is open where moving is closed.  It needs the copy
+   machinery, an eat that survives short nonzero runs (a cage is one),
+   and the gadget's long distances as data constants driven by a FOR
+   rather than unrolled `}×d` (a lookahead of `L` cells would double the
+   code).
+6. **The train is a 2D idea.**  fb2d's torus has NOP lanes that route
+   the IP around garbage (column 3 today), so a moving agent is
+   mechanically possible there and not here; but the torus is finite,
+   so the free-food cheat stays.  fb1d's own advantage is the opposite:
+   a tape that grows with seeded food as a deterministic function of
+   the address is reversible and needs no cheat, which only pays off for
+   a gadget that reaches arbitrarily far.
+
+**The decision** (settled in discussion with Steve the same day).
+
+- **Finish the 1D agent on the opposite-facing pair.**  Layout:
+
+      food ← zeros garbage L0 | sA gA rA | ~A~ ~B~ | sB gB rB | L0 garbage zeros → food
+
+  Both ends of the tape are open, the harness extends the tape with
+  seeded food at both ends (a function of the address, so reversible),
+  and the conveyor cheat is retired.  The stomachs keep the same cell
+  order, so `a`'s moves are identical in both gadgets (`a` is relative
+  to the stomach, not to the code, so the stomach may sit on either
+  side of the block); both `ix` still scan the neighbour rightward from
+  its leading wall, as in M3; only `b` walks the other way.  For that,
+  `{` and `}` become relative to a per-IP direction flag set at build
+  time (fb2d's `ix_dir` idea; a `U` op flips it if a program ever
+  needs to), so the two gadgets run cell-for-cell identical code and
+  M5's copy-over, which repairs a 2-bit error from the gadget's own
+  copy of the cell, needs no mirror map.  M4b (any-length runs) and M5
+  (copy-over) are built on this layout.  M4b's abandoned zeros in the
+  trail stay harmless, since nothing executes or walks the trail.
+  (Built the same day as M4c; see the M4c status below.)
+- **Moving gadgets are closed** (point 1) unless someone finds a
+  non-counting trace (point 3) or forks the language so that garbage
+  fetches as NOP (a data-flag bit: payload bit 1024 set means NOP;
+  halves the opcode space and renumbers the ops).
+- **Reproduction and natural selection go to fb2d.**  Recruiting an
+  idle IP would work mechanically (point 5), but on a line a child can
+  only be placed at an end, which boxes in its parent, so a 1D family
+  is a chain fed from its two ends: a queue, not a population, and
+  selection needs room for variation to be tried in parallel.  The gate
+  in fb2d is head capture: no op lets code find its own heads relative
+  to the IP, so a copy cannot set itself up for an IP that wanders in.
+  Roads (a lane of `EEEE` keeps one head in lockstep with the IP) plus
+  head-load ops in the style of `G` for the other heads would close
+  it.  Design that first; copying, lanes and partner-finding come after.
+- **The 1D ecology experiment is the reversible soup (M6).**  Arcas et
+  al.'s primordial-soup protocol (`docs/computational-life-notes.md`)
+  on fb1d: pairs of random segments, one harness IP per pair with its
+  heads reset to the segment start each epoch as in BFF (so the
+  fixed-IP problem does not arise), self-modification and noise.  The
+  twist: an XOR copy can only go into zeros, so the soup needs a zero
+  reservoir to start, and the same five-cell copy loop `[.>}]` run
+  against an identical copy erases it back to zeros, so replication
+  and metabolism are the same instructions.  The question is whether
+  they arise together from noise.  The forager and recruitment designs
+  worked out in this session are dropped (kept in the session's
+  hand-over note, not in the plan).
+
+## M4c status (done 2026-10-16) and decisions taken
+
+`programs/fb1d-agent-m4c.py` is the M4 agent on the layout of the
+decision above: the same 185-cell program in both gadgets, facing away
+from each other, on a tape that grows with seeded food at both ends.
+
+    food <- zeros garbage L0 | sA gA rA | ~A~ ~B~ | sB gB rB | L0 garbage zeros -> food
+                               ^aA        ^ixB ^ixA           ^aB
+
+Nothing in the gadget code changed.  A's stomach keeps the order
+`s g r` and sits left of A's code (head `a` only ever moves within the
+stomach), both `ix` scan the partner rightward from its leading wall as
+in M3, and A's `b` walks left because IP A is built with `b_dir = -1`.
+
+Simulator and tooling changes (`fb1d.py` v0.7, `fb1d.html` v0.11 and
+v0.12, `docs/isa.md` gains an fb1d op table):
+
+- **A per-IP b direction flag.**  `{` moves `b` by `-b_dir` and `}` by
+  `+b_dir`; the op `U` (fb2d's opcode 59, readable name `bflip`) flips
+  the flag and is its own inverse.  `a` and `ix` moves are not
+  affected.  The flag is part of the state (`IP.tup()`, `state()`), the
+  exhaustive bijectivity test runs every placement with both values,
+  and a new test checks that a program of walks, tests, `P`/`Q` and
+  XORs run with `b_dir = -1` on the mirror image of its data lands `b`
+  on the mirror cell with the data mirrored, and reverses exactly.
+  fb1d has 25 ops.  The REPL shows `(b_dir -1)` after `b`, `head I
+  b_dir -1` sets it, `addip` takes it as a fifth argument.
+- **A growing tape instead of the conveyor.**  Each side's fuel is the
+  same sequence as in M4 as a function of the distance `d` from `L0`
+  (`zeros` zeros, then runs of `K` cells cycling 189, 250, 380, 639), so
+  fresh cells are determined by their address.  Heads wrap, so "left
+  of address 0" is the top of the tape; a permanent `~` wall there (the
+  seam) has B's side ending just below it and A's far cells just above
+  it in reverse order, and both ends grow at that one place:
+  `Machine.insert(at, cells)` splices cells in and moves every head at
+  or past the splice with its cell; `remove` is its inverse.  At each
+  IP's pass start the harness and the workbench call `grow()`: when
+  fewer than `3K = 45` cells lie between that gadget's `b` and the end
+  of its side, `4K = 60` cells (one rotation) are added there.  Growths
+  are logged by round and `ungrow()` before a step back shrinks the tape
+  to exactly what it was, so the whole run is reversible, which the
+  conveyor never was.  The conveyor is kept for comparison on the M4
+  layout (`fb1d-mttf.py --agent m4`; the "food" button of the workbench's
+  "agent" example).
+- **Why the margin is 3K and not the 2K first planned.**  At a pass
+  start `b` may have up to `d + K - 1 = 29` zeros ahead; the pass can
+  consume 14 of them before the hunger test and then eat the first run
+  beyond, so the eaten run can start 29 cells past `b`'s pass-start
+  position, and the compress loop needs the run after it to exist (it
+  stops on the first cell that differs).  With 2K the test suite caught
+  B eating across the seam into A's far run, which happened to carry the
+  same value; the wall now stops that in any case, and 3K keeps one run
+  in hand.
+- **The workbench draws the ring unrolled**: A's far cells come before
+  address 0 with negative addresses, so the tape visibly grows at both
+  ends.  The inspector gives the real index too.
+
+`python3 programs/fb1d-agent-m4c.py` (~2 min; `--quick` ~40 s) passes
+M4's list on the new layout: 33 clean lockstep passes (7135 rounds,
+7331 with an eat, an eat every 15 passes on both sides, never fewer
+than 14 zeros ahead, 236k rounds reversed), an eat in isolation on both
+sides, 110 clean passes with two growths per side and A's `b` wrapped
+past address 0 (786k rounds reversed exactly, tape back to 563 cells),
+all 5984 (block, cell, bit) single-bit errors repaired by the partner
+within a pass at 2 fuel cells, 7 corrections in one pass survived and 8
+not, errors on the partner's executing cell and walls for both IPs, 200
+passes at 300/1M and at 200/1M with the growing tape (no missed
+single-bit error; 86 and 60 eats; 1320 and 900 cells of growth), a
+40-pass noisy run with eats and growth on both sides reversed exactly,
+and starvation without growth at the predicted pass (76).
+
+**MTTF** (`programs/fb1d-mttf.py`, now defaulting to M4c with the
+growing tape; `--agent m4` for the conveyor, `--agent m3`), 10 seeds,
+10M-round budget, noise over both `~ code ~` blocks (374 cells);
+`programs/fb1d-mttf-m4c.csv`:
+
+| flips per 1M rounds | mean rounds to failure | median | survived 10M | causes | eats, growths per trial |
+|---|---|---|---|---|---|
+| 100 | 9.13M (censored) | 10M | 9/10 | 1 stomach_dirty | 289, 72 |
+| 200 | 5.88M | 5.77M | 3/10 | 4 stomach_dirty, 2 a_escaped, 1 ip_escaped | 262, 65 |
+| 300 | 2.84M | 2.13M | 0/10 | 6 stomach_dirty, 2 b_escaped, 1 ip_escaped, 1 cycle_timeout | 162, 40 |
+
+The means are M4's to three digits (9.13M, 5.88M, 2.84M), and seed by
+seed 24 of the 30 trials fail at the identical round with the identical
+cause; the other six differ by at most one pass in round, or only in
+which invariant the harness saw break first.  This is by construction:
+the gadget code, the noise over it and the pass timing are the same,
+and neither the conveyor nor the growing tape is visible to the gadget,
+so the two runs are the same computation until the agent is already
+broken, and only then does the geometry (where a lost `b` or `a` ends
+up) differ.  The layout change therefore costs nothing and removes the
+one irreversible step the simulation had.  As in M4, 17 of the 18
+failures were preceded within two passes by a second flip on an
+already-flipped cell (9 data-data).
+
+Without growth (`--no-grow --fuel 90`, 200/1M,
+`programs/fb1d-mttf-m4c-nogrow.csv`): all 10 trials die at 227k ± 28k
+rounds after eating all 4 runs on both sides (8 eats, 52 to 74 passes),
+reported as `b_escaped` (the walk to the food passes the wall into the
+other side) or `zero_starved`.  With the tape growing, the agent runs
+as long as its code lasts: 3 of 10 survive 10M rounds at 200/1M and
+the rest die of 2-bit errors as M3 and M4 do.
+
+Next on this layout: M4b (runs of any length, design in
+`docs/fb1d-m4-metabolism-design.md`; done, below), then M5 (copy-over).
+
+## M4b status (done 2026-11-26) and decisions taken
+
+`programs/fb1d-agent-m4b.py` is the M4c pair eating food runs of any
+length `k >= 4`, built op for op from the settled design in
+`docs/fb1d-m4-metabolism-design.md` ("Next: runs of any length"): a
+check block before every move of `b` onto a fresh cell, instead of M4's
+hunger lookahead, pass-end eat, unflag and dump moult.  The layout, the
+`b_dir` flag, the seam and the growing tape are M4c's (imported).
+
+    CHK  (a on g = 0, b on L != 0, r = 0)                       27 ops
+      }  %+&  {          g = 1 iff tape[L+1] != 0
+      ? > %}& , %}.& . %{& , } < !
+                         eat iff g: a to r, b to F (the first food cell),
+                         r = v, F+1..M-1 to zeros (M, the next run's first
+                         cell, holds w ^ v != 0 and is restored), back to
+                         F, r = 0, b to F+1, a to g
+      (-)  P             g -= 1 iff b is on a zero (iff we ate); F+1 += 1
+                         is the new L = 1 (else L += 1)
+    CHK2: the same with `}} %+& {{`                              29 ops
+
+M2's dirty block becomes `[ <IVj+ > CHK2 < }.,} > ]` (three copies:
+rest, scan, rewind) and the pass end `> CHK < }P`.  228 code cells per
+gadget (the design's 220 plus the `>`/`<` pairs that park `a` on `g`
+around each check; M4: 185), clean pass 8738 rounds (M4: 7135).  An eat
+leaves `F = v` and `F+1 = 1` in the trail and `k - 2` zeros ahead, so
+`k >= 4`; `L = 1` at every pass start; there is no limit on corrections
+per pass other than the food on the tape.
+
+Decisions taken:
+
+- **Food sequence.**  Runs of random length uniform in 4..12, values
+  189/250/380/639 with each run stepping 1, 2 or 3 places on from its
+  neighbour (so neighbours always differ), no separators.  Lengths and
+  steps come from a 32-bit LCG seeded once per tape (`Food` class,
+  extended lazily), so every fuel cell is a fixed function of its
+  distance from `L0` and growth stays reversible as in M4c.  The same
+  sequence on both sides, and the same LCG in `fb1d.html`, so the
+  workbench tape is the Python tape cell for cell (checked: 200 cells,
+  the layout, the op addresses, the first eat at pass 31).
+- **Counting eats and corrections.**  `L` is always 1, so M4's "L =
+  food + 1" count is gone, and `b`'s advance no longer separates
+  corrections from eats (an eat moves `b` by 2 or 3).  Instead
+  `mark_ops(lay)` gives, per gadget, the address of the first op of
+  each eat block (the `>` after a `?`) and of each dirty block (the `<`
+  after its `[`); the IP fetches it exactly once per eat / correction.
+  The test runner, the MTTF harness (`--agent m4b`) and the workbench
+  count there.
+- **Growth margin stays 45 / 60.**  A pass advances `b` by 1, plus 2
+  per correction, plus 2 or 3 per eat, and the compress loop needs the
+  cell after the eaten run (at most 12 long) to exist; 45 cells in hand
+  covers a pass with a dozen corrections.  (A pass with 60 corrections
+  is tested with a long initial region instead.)
+- **Separate file, not an option of the M4c builder**: the program,
+  the food and the counting differ; what is shared (layout, `b_pos`,
+  `fuel_index`) is imported from the M4c module.
+
+`python3 programs/fb1d-agent-m4b.py` (~4 min; `--quick` ~1 min) passes:
+layout (both sides mirror images, runs 4..12 with neighbours differing,
+3 correction and 4 eat blocks found per gadget); 60 clean lockstep
+passes (8738 rounds, 8814 with an eat; the first eat after the 30 zeros
+and then one whenever the moult's cell would be food, `b` advancing 1
+per pass and 3 on an eat with the trail ending `[v, 1, 1]`; 524k rounds
+reversed exactly); an eat in isolation on both sides (12-cell run:
+trail `[189, 1, 1]`, 9 zeros ahead, the next run intact); runs of
+exactly 4 survive a correction's eat and 40 clean passes (an eat every
+other pass), runs of 3 and of 2 break on a correction's eat as the
+design predicts; 110 clean passes with two growths per side and A's `b`
+wrapped past address 0 (962k rounds reversed exactly, tape back to 649
+cells); all 7360 (block, cell, bit) single-bit errors repaired by the
+partner within a pass at 2 fuel cells; 20 and 60 single-bit errors in
+B's block at once with no zeros ahead of A's `b`, all corrected in one
+pass (8 and 24 eats; `b` 60 and 180 cells out) with A at rest; errors
+on the partner's executing cell and walls for both IPs; 200 passes at
+300/1M and at 200/1M with the growing tape (519 and 330 corrections, 251
+and 185 eats, no missed single-bit error, the tape grown to 2629 and
+2089 cells); a 40-pass noisy run with eats and growth reversed exactly;
+starvation without growth at the predicted pass (74 on a 90-cell side:
+30 zeros + 8 whole runs, each costing its `F` and `F+1`).
+
+**MTTF** (`programs/fb1d-mttf.py --agent m4b`, 10 seeds, 10M-round
+budget, noise over both `~ code ~` blocks, now 460 cells;
+`programs/fb1d-mttf-m4b.csv`, 2026-11-26):
+
+| flips per 1M rounds | mean rounds to failure | median | survived 10M | causes | corrections, eats, growths per trial |
+|---|---|---|---|---|---|
+| 100 | 9.43M (censored) | 10M | 7/10 | 2 a_escaped, 1 b_escaped | 950, 730, 92 |
+| 200 | 7.12M | 8.69M | 4/10 | 2 stomach_dirty, 2 b_escaped, 1 L_wrong, 1 zero_starved | 1449, 798, 104 |
+| 300 | 3.65M | 3.99M | 1/10 | 4 b_escaped, 3 stomach_dirty, 1 a_escaped, 1 ip_escaped | 1141, 590, 70 |
+
+Against M4c (9.13M / 5.88M / 2.84M, 9 / 3 / 0 survivors) the means are
+3%, 21% and 29% longer, but with standard deviations of 1M, 3.4M and
+3.2M over 10 seeds the difference is within noise, and it is the one
+expected from the geometry rather than from the metabolism: the rate is
+flips per 1M rounds over the whole noise region, so the 23% larger
+region (460 vs 374 cells) means a 19% lower rate per cell, while the
+22% longer pass (8738 vs 7135 rounds) leaves a flipped cell exposed
+for proportionally longer before its repair.  The fatal event is still
+a second flip on an already-flipped cell before the partner reaches it:
+all 18 failures were preceded by one within two passes (11 data-data),
+8 of them by persistent code damage, as in M3, M4 and M4c.  The
+metabolism itself never failed: no trial died of food (the one
+`zero_starved` at 200/1M follows persistent damage of A's code at
+4.35M, the broken gadget then ate its side to the end), and the agent
+ran 10M rounds at 200/1M in 4 of 10 trials on the growing tape, 2151 /
+1619 / 828 passes per trial with 730 / 798 / 590 eats.  The 1D agent
+now eats food of any shape above three cells; what still kills it is
+the 2-bit error, which is M5's business.
+
+Tooling: `fb1d.py` gains `load m4b`; `fb1d.html` v0.13 gains the
+"anylength" example (buildOutward now takes the program, the food
+function and the counting marks as options, so the growing tape, the
+negative-address drawing and "fold runs" are shared with "outward").
+
 ## Recommended model and effort per stage
 
 Written 2026-09-25 as budget guidance: spend on the strongest model
@@ -677,6 +1039,8 @@ cheaper models where a strong test suite catches mistakes.
 | M3 MTTF harness | port of `compare-agents-mttf.py` | Sonnet 5 | medium |
 | M4 metabolism + hunger | loop-polarity redesign, same difficulty as M2 | Fable 5.1 | high (done) |
 | M4 GUI + free food | extend `fb1d8.html` | Sonnet 5 | medium (done) |
+| M4c direction flag + growing tape | simulator flag, layout and harness work, test-checked | Fable 5.1 | medium (done) |
+| M4b any-length runs | settled op-by-op design, test-checked | Fable 5.1 | medium (done) |
 | M5 2-bit copy-over | builds on M2 idioms | Opus 5.5 | high |
 | docs / renames | mechanical | Haiku 4.5 or Sonnet 5 | low |
 
@@ -693,8 +1057,10 @@ and debug it against the tests.
 | M2 ✓ | Single gadget correcting a static partner block (no partner IP) | corrects injected 1-bit errors anywhere in the block; garbage per correction measured |
 | M3 ✓ | Dual gadgets, mutual correction, MTTF harness | MTTF curves at 100/200/300 flips per 1M, compared to fb2d narrow agent |
 | M4 ✓ | Metabolism + hunger + free-food cheat + GUI | agent runs indefinitely with free food at 200 flips per 1M; starves without it, as fb2d does |
-| M4b | Runs of any length: check for food before every consumption, no `K` (designed 2026-10-15, see `docs/fb1d-m4-metabolism-design.md`; build paused pending the open question above) | M4's tests pass with runs of random length ≥ 4; MTTF re-measured |
+| M4c ✓ | The pair facing outward with a per-IP `b` direction flag (`b_dir`, op `U`), on a tape that grows with seeded food at both ends, reversibly; conveyor retired (decision of 2026-10-16) | M4's tests pass on the new layout, exact reversal across growth; MTTF the same as M4's seed for seed (no cheat left) |
+| M4b ✓ | Runs of any length (designed 2026-10-15, `docs/fb1d-m4-metabolism-design.md`; built 2026-11-26, `programs/fb1d-agent-m4b.py`), on the M4c layout: a check block before every consumption instead of the hunger lookahead, food runs of random length 4..12 | M4c's tests pass with runs of random length ≥ 4 (runs of 3 or 2 break on a correction's eat, as designed); runs indefinitely at 200/1M on the growing tape; MTTF re-measured (M4b status) |
 | M5 | 2-bit copy-over, boundary tweak if adopted, notes | MTTF gain measured; `docs/` updated |
+| M6 | Reversible primordial soup: Arcas et al.'s epoch protocol on fb1d with a zero reservoir (decision of 2026-10-16); likely needs a vectorised or C step loop. Feasibility mapped 2026-11-25 in `docs/fb1d-soup-feasibility.md`: XOR copy needs zero partners, a bijective epoch bounds the replicator fraction by the zero fraction, fb1d8 as a cubff language is the cheap route | a run long enough to say whether copiers and erasers appear; results written up |
 
 M1 is mostly transplant work.  M2 is where the idioms get stress-tested
 and is the milestone most likely to change the plan.  M3 and M4 reuse
