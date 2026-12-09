@@ -1,0 +1,12 @@
+nice: setpriority: Operation not permitted
+L=1: 12 prefixes, 0 exact replicators, 0 mirror copiers
+nice: setpriority: Operation not permitted
+L=2: 144 prefixes, 0 exact replicators, 0 mirror copiers
+nice: setpriority: Operation not permitted
+L=3: 1728 prefixes, 0 exact replicators, 0 mirror copiers
+nice: setpriority: Operation not permitted
+L=4: 20736 prefixes, 0 exact replicators, 0 mirror copiers
+nice: setpriority: Operation not permitted
+L=5: 248832 prefixes, 0 exact replicators, 2 mirror copiers
+nice: setpriority: Operation not permitted
+L=6: 2985984 prefixes, 0 exact replicators, 48 mirror copiers

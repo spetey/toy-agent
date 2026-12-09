@@ -1025,6 +1025,61 @@ Tooling: `fb1d.py` gains `load m4b`; `fb1d.html` v0.13 gains the
 function and the counting marks as options, so the growing tape, the
 negative-address drawing and "fold runs" are shared with "outward").
 
+## M6 status (done 2026-12-05) and decisions taken
+
+`programs/soup/` runs Agüera y Arcas et al.'s primordial-soup protocol
+on fb1d8 (and, as a pilot, on 16-bit fb1d), with a zero reservoir, in
+C++ at 2^16 programs; results in `docs/fb1d-soup-results.md`, the map
+it followed in `docs/fb1d-soup-feasibility.md`.  M5 (2-bit copy-over)
+was skipped in favour of M6 by decision of 2026-12-05.
+
+What was built: `fb1d8_core.h` (fb1d8's step and deductive step-back
+in C++, checked state for state against `fb1d8.py`), the cubff language
+file `cubff/fb1d8_noheads.cu` (the authors' code, git-ignored under
+`external/cubff`, built single-threaded without libomp), and the engine
+`fb1d8_soup.cc` with two protocols: `cubff` (the authors' protocol bit
+for bit, checked byte for byte against cubff's own logs) and
+`reversible` (per-program heads, an idle-counting p, XOR noise from the
+same random stream, so an epoch is a bijection; `--reverse-check` runs
+epochs forward and back and compares, exact).  A zero-partner detector
+(program + 64 zeros -> two copies) replaces cubff's random-partner
+self-replication test, which XOR copiers cannot pass.  `--lang bff`
+runs cubff's BFF in the same engine for the controls.
+
+What was found (details and plots in the results doc):
+
+- BFF baseline reproduces: 2 of 8 seeds at 2^16 make the transition
+  within 16k epochs (the paper: about 40% at 2^17).
+- fb1d8 from a uniform random soup, both protocols, 16k epochs: no
+  transition, high-order entropy flat at zero, no replicator ever
+  detected, as the information argument said.
+- With a zero reservoir (z = 0.1 .. 0.75, programs all zero), still no
+  replicator phase: the zeros are consumed by junk interactions, the
+  all-zero programs are halved within 4 to 12 epochs and the zero
+  fraction decays towards the uniform value, faster under the
+  reversible protocol (its heads are not reset, so it stirs more).
+  "The junk unwinds the clock before anything can use it."
+- Seeded with a hand-built fb1d8 replicator (`0[}}>][.<{]<<`, 11
+  symbols; the shortest exact replicator found by exhaustive search is
+  longer than 8 symbols, mirror copiers appear at 6) at 1% of the soup
+  with z = 0.5: the replicators die out by epoch 30-100 (cubff) or
+  150-350 (reversible), with one transient rise to 7% at z = 0.75.  The
+  BFF control seeded the same way takes over the soup (80-90% copiers
+  by epoch 1024).  A copier needs a zero partner AND must survive the
+  junk partners, and fb1d8's XOR copy loop survives a random partner
+  half the time where BFF's overwrite survives always.
+- 16-bit fb1d pilot (2^12 programs, Python): the same picture.
+
+Decision: the reversible soup does not produce a replicator phase from
+noise, with or without a zero reservoir, and the bound of the
+feasibility doc is loose in practice because the zero supply is eaten
+by junk long before replicators could use it.  The question the soup
+can still answer is what a replicator with a *selective* zero supply
+would need (a detector of zero partners inside the program, or
+partners chosen by content), which is a design question for fb2d's
+reproduction work, not for the 1D soup.  M6 is closed as an
+experiment; the engine stays as tooling.
+
 ## Recommended model and effort per stage
 
 Written 2026-09-25 as budget guidance: spend on the strongest model
@@ -1042,6 +1097,7 @@ cheaper models where a strong test suite catches mistakes.
 | M4c direction flag + growing tape | simulator flag, layout and harness work, test-checked | Fable 5.1 | medium (done) |
 | M4b any-length runs | settled op-by-op design, test-checked | Fable 5.1 | medium (done) |
 | M5 2-bit copy-over | builds on M2 idioms | Opus 5.5 | high |
+| M6 soup | C++ port checked against the Python, protocol reproduced bit for bit, experiment design | Fable 5.1 | high (done) |
 | docs / renames | mechanical | Haiku 4.5 or Sonnet 5 | low |
 
 Cost-saving pattern for M2 and M4: have Fable write an op-by-op design
@@ -1059,8 +1115,8 @@ and debug it against the tests.
 | M4 ✓ | Metabolism + hunger + free-food cheat + GUI | agent runs indefinitely with free food at 200 flips per 1M; starves without it, as fb2d does |
 | M4c ✓ | The pair facing outward with a per-IP `b` direction flag (`b_dir`, op `U`), on a tape that grows with seeded food at both ends, reversibly; conveyor retired (decision of 2026-10-16) | M4's tests pass on the new layout, exact reversal across growth; MTTF the same as M4's seed for seed (no cheat left) |
 | M4b ✓ | Runs of any length (designed 2026-10-15, `docs/fb1d-m4-metabolism-design.md`; built 2026-11-26, `programs/fb1d-agent-m4b.py`), on the M4c layout: a check block before every consumption instead of the hunger lookahead, food runs of random length 4..12 | M4c's tests pass with runs of random length ≥ 4 (runs of 3 or 2 break on a correction's eat, as designed); runs indefinitely at 200/1M on the growing tape; MTTF re-measured (M4b status) |
-| M5 | 2-bit copy-over, boundary tweak if adopted, notes | MTTF gain measured; `docs/` updated |
-| M6 | Reversible primordial soup: Arcas et al.'s epoch protocol on fb1d with a zero reservoir (decision of 2026-10-16); likely needs a vectorised or C step loop. Feasibility mapped 2026-11-25 in `docs/fb1d-soup-feasibility.md`: XOR copy needs zero partners, a bijective epoch bounds the replicator fraction by the zero fraction, fb1d8 as a cubff language is the cheap route | a run long enough to say whether copiers and erasers appear; results written up |
+| M5 | 2-bit copy-over, boundary tweak if adopted, notes (skipped in favour of M6, 2026-12-05) | MTTF gain measured; `docs/` updated |
+| M6 ✓ | Reversible primordial soup (built 2026-12-05, `programs/soup/`, results in `docs/fb1d-soup-results.md`): Arcas et al.'s epoch protocol on fb1d8 in C++ at 2^16 programs, cubff-verbatim and fully reversible protocols, zero reservoir, hand-built replicator, BFF controls, 16-bit pilot. Feasibility mapped 2026-11-25 in `docs/fb1d-soup-feasibility.md` | a run long enough to say whether copiers and erasers appear: they do not, the reservoir is eaten by junk first; results written up (M6 status) |
 
 M1 is mostly transplant work.  M2 is where the idioms get stress-tested
 and is the milestone most likely to change the plan.  M3 and M4 reuse
