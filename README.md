@@ -1,386 +1,357 @@
 # The Wikivore: A Digital Deacon Autogen
 
-A self-correcting, self-fueling agent that resists its own degradation
-by noise on a 2D toroidal grid. Two mutually-correcting Hamming(16,11)
-gadgets repair each other's code while a metabolism phase compresses
-fuel into the zeros that power error correction.
+The Wikivore is a toy agent that has to work to stay alive.
 
-The agent runs on **fb2d**, a reversible, Turing-complete,
-valid-everywhere 2D programming language. fb2d is based on Google's BFF
-from the [Computational Life paper](https://arxiv.org/abs/2406.19108),
-which is in turn based on Brainfuck — hence the name (fb = "fuckbrain",
-i.e. reversible Brainfuck; 2D for the toroidal grid).
+It is a block of code on a noisy grid. Random bit flips corrupt it, and
+it repairs itself. The grid's "physics" is **reversible**: no operation
+can erase information. So the agent cannot simply overwrite a bad bit
+with a good one. Every repair has to be paid for with a cell that is
+known to hold zero, and the agent earns those zeros by compressing
+structured data in its environment. It has to eat, it has to excrete,
+and if the food runs out it dies.
 
-## The Agent
+Nothing called "energy" is built in. The need to eat follows from one
+fact about the substrate: information is conserved.
 
-- **Self-correcting**: two gadgets correct each other's code via the IX
-  copy-down pattern, using `I` (syndrome inspect) and `V` (correction
-  mask) opcodes — 147 ops per gadget. 1-bit errors are corrected in
-  place; 2-bit errors are fixed by copying from the partner gadget.
-- **Self-fueling**: a metabolism phase compresses duplicate fuel runs
-  into zeros via XOR, replacing the infinite zero reservoir with finite
-  fuel. A hunger timer triggers metabolism every 300 bypass cycles,
-  preventing zero starvation at low noise rates.
-- **Noise-resistant**: under continuous random bit flips, the agent
-  maintains its own code integrity while earning the zeros it needs
-  for error correction. All dynamics are microscopically reversible.
+![The narrow Wikivore in the fb2d GUI](docs/img/wikivore-narrow-gui.png)
 
-## Key Properties of fb2d
+*The narrow agent (38×46 cells) under noise. Two copies of the same
+program, one above the other, each with its own instruction pointer
+(red/orange arrows), each scanning and repairing the other. Yellow
+cells currently hold a single-bit error. The green cells under each copy
+are food; the dots after them are zeros waiting to be spent.*
 
-- **Reversible**: every state has a unique predecessor, inferred from the
-  current state alone. The simulator can step backward as easily as
-  forward. NOP guards on all data ops prevent self-modification of the
-  IP's instruction cell and head-aliasing edge cases that would break
-  the bijection. See "Reversibility" below.
-- **Valid everywhere**: every cell value is either a known opcode or NOP.
-  Any grid state is a valid program. There are no syntax errors. A d_min=4
-  opcode encoding ensures single-bit data errors decode to the correct
-  opcode (not NOP or a wrong opcode).
-- **Turing-complete**: via counter machine simulation with Fredkin
-  dispatch blocks. See `docs/tc_proof_sketch.md`.
-- **16-bit cells with Hamming parity**: all 65,536 bit patterns are
-  allowed; 2,048 have valid Hamming(16,11) SECDED parity. The code enables
-  single-bit repair and double-bit detection by the correction program.
-  Instruction selection uses the raw data bits and ignores parity.
-  Arithmetic updates the payload and matching parity bits together.
+## Why build this?
 
-## Quick Start
+The project is an experiment in the philosophy of agency. The argument,
+briefly:
 
-### GUI (recommended)
+1. **Agents are organized, and organization is low entropy.** A
+   maximally disordered thing is not an agent. In a world where total
+   entropy does not decrease, anything organized is always at risk of
+   losing its organization. To persist, it has to do work, and to do
+   work it has to find low entropy in its environment. This is
+   Schrödinger's old point that life "feeds upon negative entropy".
+
+2. **Most artificial life gets this for free.** Standard digital
+   substrates allow irreversible operations such as overwriting a cell.
+   Landauer showed that erasing a bit costs at least $kT \ln 2$ of
+   energy, so a substrate with free erasure is quietly supplying its
+   creatures with unlimited free energy. Self-repair and
+   self-reproduction, the central achievements of a living thing, are
+   exactly the operations that need erasure. Terrence Deacon makes
+   this complaint in *Incomplete Nature*:
+
+   > ... the production of computer code is entirely parasitic on the
+   > physical work done by the computer mechanism. Issues of component
+   > synthesis, access to free energy and substrates, and translating
+   > the instructions into actions can thus be entirely bracketed from
+   > consideration.
+
+3. **A reversible substrate keeps the books honest.** If every step of
+   the world can be run backward, then nothing is ever erased, only
+   moved. Error correction maps many bad states to one good state, so
+   the information about *which* error occurred has to go somewhere.
+   The agent swaps it into a cell that it trusts to be zero. Trusted
+   zeros are therefore the scarce resource, the digital analog of free
+   energy, and compressible data is where new zeros come from.
+
+4. **The result is a closed loop of dependence.** The code runs the
+   metabolism; the metabolism produces zeros; the zeros pay for error
+   correction; error correction maintains the code.
+
+```mermaid
+flowchart LR
+    code["Code<br/>(the organization)"] -->|runs| metab["Metabolism<br/>(compress food)"]
+    metab -->|produces| zeros["Known zeros"]
+    zeros -->|pay for| immune["Immune system<br/>(error correction)"]
+    immune -->|repairs| code
+    noise(["Noise"]) -.->|degrades| code
+    food(["Compressible data"]) -.->|eaten by| metab
+    immune -.->|excretes| waste(["Garbage bits"])
+```
+
+The organization persists *because of* the work it does, and it does
+the work *because* it would otherwise degrade. That is at least a step
+toward what Deacon calls an **autogen**: a system whose parts each
+supply the conditions the other needs, so that the whole maintains
+itself far from equilibrium. On Deacon's account this reciprocal
+self-maintenance is where goal-directedness first enters the natural
+world. The Wikivore is an attempt to build the simplest digital thing
+with that structure and see what the attempt teaches.
+
+The deeper motivation is AI safety. Whether an AI is a tool or an agent
+with goals of its own matters a great deal, and we lack a precise
+account of what physical systems have goals of their own. Dennett
+called artificial life "the creation and testing of elaborate thought
+experiments, kept honest by requirements that could never be imposed on
+the naked mind of a human thinker acting alone." Reversibility is one
+more requirement to keep the thought experiment honest.
+
+The longer version, including where the analogy to Deacon is strained,
+is in [`docs/philosophy.md`](docs/philosophy.md).
+
+## The main ideas
+
+- **Zeros are fuel.** A known zero is a place to put information you
+  need to get rid of. Computing dirties zeros; dirty cells are
+  excreted as garbage; new zeros come from compressing redundant data.
+  The agent has to eat, and it must not eat where it excretes.
+
+- **Valid everywhere.** Every possible cell value is a legal
+  instruction or a no-op, so every possible grid is a running program.
+  A bit flip never crashes the world. It changes what the agent is.
+  The agent is made of the same stuff as its environment, and nothing
+  outside the grid protects it.
+
+- **Redundancy at three levels.**
+  Each *cell* is a 16-bit Hamming(16,11) codeword, so a single flipped
+  bit can be located and fixed. Each *instruction* is encoded so that
+  one flipped data bit still executes the same instruction, which buys
+  time for a repair to arrive. And the *organism* is two copies of the
+  same program, so a cell with two flipped bits can be restored from
+  the other copy.
+
+- **An immune system needs a boundary.** Each copy sweeps an
+  "interoceptor" head over the other copy's code, checking every cell.
+  It has to tell which cells are *self* and which are environment, or
+  it would wander off and "repair" the world. Boundaries are marked
+  cells that the program tests for.
+
+- **Hunger.** Even with no errors to fix, checking boundaries costs
+  zeros. A countdown sends the agent to eat every so often, whether or
+  not it has repaired anything.
+
+- **Micro-reversible, macro-irreversible.** Every step can be undone
+  exactly, yet at the level of description where one sees "an agent
+  fixing itself" information is lost and entropy rises. The second law
+  shows up through coarse-graining, as it does in physics.
+
+How the agent does these things is explained in
+[`docs/agent.md`](docs/agent.md). The language it is written in, fb2d,
+is described in [`docs/fb2d.md`](docs/fb2d.md).
+
+## See it run
 
 ```bash
-pip install flask          # one-time setup
-python3 fb2d_server.py     # starts on http://localhost:5001
+pip install flask
 ```
-
-1. Load **agent-v1-narrow-w46** from the dropdown (the narrow self-fueling agent, ★ flagship)
-2. Click the **Food** button to enable the free-food cheat (auto-refill fuel)
-3. Enable noise — press `N`, set rate to ~200 flips/1M rounds, pick any seed
-4. Press Space to play
-
-Watch: two gadgets correct each other while metabolizing fuel. Each IP
-sweeps the partner gadget's code with IX, correcting errors via
-Hamming(16,11). When a 1-bit error is found (or the hunger timer fires
-after 100 clean sweeps), the IP drops south into metabolism rows where
-EX walks east through fuel, XOR-compressing duplicate runs into zeros.
-The corridor resets the hunger counter and returns the IP north for the
-next sweep cycle.
-
-Also available: **agent-v1-w89** (wide agent, HUNGER_PERIOD=300).
-Wider grid gives ~3-4× longer MTTF under noise but uses 32% more cells.
-
-The **Food** button auto-refills fuel when the contiguous food stretch
-drops below 2× bite size (default 15). It replaces garbage cells with
-continuing food in the A/B/C/D rotation pattern, picking up where the
-existing food left off.
-
-For **immunity-only** testing: load **immunity-gadgets-v8-correction-mask-w88**
-and enable waste cleanup (`W` key) instead of food.
-
-### Tests
-
-```bash
-# Narrow self-fueling agent (★ flagship — immunity + metabolism + hunger)
-python3 programs/agent-v1-narrow.py
-
-# Wide self-fueling agent (wider grid, longer MTTF)
-python3 programs/agent-v1.py
-
-# Metabolism standalone tests (compression, walk-back, full cycle)
-python3 programs/metabolism-v1.py
-
-# Immunity gadgets v8 — I+V opcodes, 147-op gadget
-python3 programs/immunity-gadgets-v8-correction-mask.py
-
-# Compiler tests (16 tests: factorial, nested loops, stream I/O, reversal)
-python3 ifbc.py --test-all
-
-# Exhaustive reversibility proof (all opcodes × all head aliasings)
-python3 test_reversibility.py
-
-# Reversible pool tests (waste cleanup + noise injection)
-python3 test_pools.py
-
-# Instruction fetch rule (raw data bits, parity-independent; agent repair)
-python3 -m unittest -v test_instruction_fetch
-```
-
-### CLI REPL
-
-```bash
-python3 fb2d.py
-
-# Inside the simulator:
-#   load agent-v1-narrow-w46       — load the narrow agent (★ flagship)
-#   load agent-v1-w89              — load the wide agent
-#   run 1000    — run 1000 steps forward
-#   back 1000   — run 1000 steps backward (perfectly reversed)
-#   show        — display the grid
-#   help        — full command reference
-```
-
-## fb2d Architecture
-
-Multiple instruction pointers (IPs) move on a toroidal 2D grid,
-interleaved round-robin. Mirrors (`/`, `\`) and conditional mirrors
-change each IP's direction. Each IP has five independent heads:
-
-| Head | Purpose |
-|------|---------|
-| H0 | Primary data head |
-| H1 | Secondary data head |
-| IX | Interoceptor — scans remote cells for cross-gadget error correction via copy-down pattern |
-| CL | Condition latch — tested by conditional mirrors, also controls rotation amounts |
-| EX | Exteroceptor — the metabolism head. Roams the waste row consuming clean zeros to fuel computation. Also leaves breadcrumb trails that record the execution history for reversibility |
-
-Code and data share the same surface (von Neumann architecture). The
-ISA has 62 opcodes (byte-level arithmetic, bit-level operations, head
-movement, mirrors, EX operations, IX scan/syndrome/correction ops, and
-IX momentum ops for serpentine scanning with top-down rewind loop). See
-[`docs/isa.md`](docs/isa.md) for the full ISA reference.
-
-### 16-Bit Cells
-
-Every cell stores 16 bits, laid out for Hamming(16,11) SECDED. Noise and
-raw bit operations can produce invalid codewords; these remain valid
-simulator states:
-
-```
-Bit: 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0
-     d10 d9 d8 d7 d6 d5 d4 p3 d3 d2 d1 p2 d0 p1 p0 p_all
-```
-
-- **Payload** (11 data bits): the opcode encoding or data value (0-2047).
-  Instruction fetch extracts these bits unchanged, then applies the
-  opcode decoder's distance-1 lookup. It does not check Hamming parity.
-- **Parity** (5 bits): Hamming check bits at positions 0, 1, 2, 4, 8.
-  Maintained automatically by arithmetic ops (+, -, etc.).
-- **Syndrome**: for a single error, the four-bit syndrome identifies the
-  flipped position. Overall parity distinguishes a bit-0 error from a
-  clean cell and single-bit errors from double-bit errors. These
-  guarantees assume at most two flips from a valid codeword.
-
-#### Instruction Interpretation and Explicit Repair
-
-| Mechanism | Code | Effect |
-|-----------|------|--------|
-| Instruction selection | [11,6,4] payload code, minimum distance 4 | One data-bit flip preserves a designated opcode; two data-bit flips give NOP. Parity bits never affect instruction selection. |
-| Explicit memory repair | Hamming(16,11) SECDED, minimum distance 4 | `I` inspects parity, `V` computes an inferred single-error mask, and the program applies it with `j`. Double-bit errors require additional information, such as the partner gadget's copy. |
-
-These are separate mechanisms, not two sequential instruction decoders.
-Of the 2,048 payload values, 744 select one of the 62 non-NOP instructions
-and 1,304 select NOP. All 2,048 remain usable as data.
-
-**Rotation operands are an explicit exception to raw data reads:** `R`,
-`L`, and `Y` read `cell_to_payload([CL]) & 15`, which still uses Hamming
-decoding. Ordinary payload arithmetic and conditional mirrors use raw
-data bits. Neither opcode interpretation nor rotation-amount decoding
-repairs a stored cell. See [the ISA reference](docs/isa.md) for the exact
-read rules and an example where the former (v1.16) fetch decoder
-miscorrected.
-
-#### Special Cell Values
-
-| Symbol | Payload | Raw | Purpose |
-|--------|---------|-----|---------|
-| `o` | 1017 | 0x7E8E | **NOP filler**. 64th codeword of [11,6,4] code. All 1-bit and 2-bit data errors decode to NOP (not a real opcode). Used for padding on code, bypass, return, and handler rows. |
-| `~` | 2047 | 0xFFFF | **Boundary marker**. All bits set. Decodes to NOP. Used for IX scan boundary rows and columns. Detected via `m T : ? ; T m` (`:` wraps 2047→0). |
-
-### Hamming Correction Gadget
-
-The correction architecture has evolved through several versions:
-
-**v5 (baseline, 374 ops)**: IX copy-down pattern with probe-bypass. `m`
-copies a remote codeword locally, Y ops compute syndrome, a barrel
-shifter builds the correction mask, `j` writes it back. Clean cells
-(parity=0) bypass to save ~58% of steps. Low-waste EX design: 0 cells
-per clean scan, 3 per correction.
-
-**v7 (379 ops)**: Adds the `I` opcode (syndrome inspect). A pre-syndrome
-filter `I T ?` tests [IX]'s integrity *before* copy-in. Clean cells
-(syndrome=0 AND p_all=0) skip the entire correction pipeline in ~84
-steps. 2-bit errors get copy-over correction via IX round-trip to the
-gadget's own corresponding cell. 2.6× longer MTTF than v5 at 200
-flips/1M noise.
-
-**v8 (147 ops, ★ current)**: Adds the `V` opcode (correction mask).
-Replaces Phase C (syndrome computation, ~60 ops) + Phase D (barrel
-shifter, ~40 ops) + Phase C' (uncompute, ~60 ops) with a single `V`
-that computes `1 << syndrome([IX])` — the exact correction mask. The
-gadget is 61% smaller than v5, correction sweeps are 2× faster, and
-MTTF is **4.8–6.8× longer** than v5 under noise.
-
-| Version | Ops | Clean path | Dirty path | 2-bit fix | MTTF vs v5 |
-|---------|-----|------------|------------|-----------|------------|
-| v5 | 374 | 162 steps | 390 steps | No | 1× |
-| v7 | 379 | 84 steps | 394 steps | Yes | 2.6× |
-| v8 | 147 | 84 steps | 198 steps | Yes | 4.8–6.8× |
-
-See [`docs/i-opcode-design.md`](docs/i-opcode-design.md) for the I and V
-opcode design, and [`docs/isa.md`](docs/isa.md) for the full ISA reference.
-
-### Reversibility
-
-fb2d is reversible: `step_back()` reconstructs the previous state from
-the current state alone, with no history log. It looks behind the IP to
-read the opcode that was just executed, then undoes its effect.
-
-This works only if certain invariants hold. Three classes of NOP guard
-protect them:
-
-- **Head-overlap guards**: when two heads alias the same cell, some
-  operations become non-bijective (e.g., XOR of a cell with itself
-  always gives zero). These ops are NOP when heads alias.
-- **CL-overlap guards** (v1.14): ops that write [H0] using [CL] as a
-  parameter (R, L, Y — rotation amount comes from [CL]) are NOP when
-  H0 == CL. Otherwise the write changes the parameter that step_back
-  would read, producing a different rotation amount on undo.
-- **IP-cell write guard** (v1.13): if a data op would write to the grid
-  cell the IP is sitting on, it's NOP. Otherwise it would change the
-  opcode that step_back later reads, causing it to undo the wrong thing.
-- **G value guard** (v1.13): the G opcode (indirect H1 addressing) is
-  NOP when the cell value exceeds the grid size, preventing a lossy
-  modulo clamp.
-
-**Payload arithmetic is bijective on all 65536 cell values** — not just
-valid codewords. The Δp operations (+, -, etc.) extract the raw data
-bits directly from fixed bit positions, not via nearest-codeword
-guessing. The XOR flip pattern changes both data and parity bits
-together, so any error pattern in the parity bits is preserved through
-arithmetic. Forward then backward always restores the original cell
-value, even on corrupted cells with multi-bit errors.
-
-**Multi-IP reversibility**: `step_back_all()` undoes IPs in reverse
-order (last first). Each IP's undo sees the grid state that existed
-right after its forward step, because all later IPs have already been
-undone.
-
-## Browser GUI
-
-A browser-based visual simulator with full stepping, editing, and
-annotation support. Requires Flask (`pip install flask`).
 
 ```bash
 python3 fb2d_server.py
-# Open http://localhost:5001
 ```
 
-**Features:**
+Then open <http://localhost:5001> and:
 
-- **Canvas grid display** with color-coded head markers: IP (red/orange),
-  H0 (cyan), H1 (green), IX (blue), CL (purple), EX (gold)
-- **Syndrome cell coloring**: yellow background = 1-bit error (correctable),
-  red = 2-bit error (detected), green = non-zero EX row data (correction
-  waste). Makes error correction visually legible in real time.
-- **Multi-IP support**: add/remove IPs, per-IP visibility toggles (click
-  IP labels in the status bar)
-- **Stepping**: forward/back by 1 step or by batch size, play/pause with
-  separate batch and delay controls, reset to step 0
-- **Noise injection** (`N`): random bit flips on code rows with
-  configurable rate (flips per 1M rounds), type (any/parity/data), seed,
-  and live stats
-- **Waste cleanup** (`W`): reversible waste pool — zeros stomach cells
-  after each round, storing dirty values for step_back. Enables
-  indefinite correction sweeps.
-- **Navigation**: drag to pan, scroll wheel to zoom, fit-to-grid, follow-IP
-  modes (center, edge, off)
-- **Cell tooltips**: hover any cell to see its payload, Hamming syndrome
-  status, and opcode name
-- **Edit mode** (`E`): click a cell to open the opcode picker (grouped by
-  category), drag to select regions, copy/cut/paste/delete, save to file.
-  Raw 16-bit values can also be set directly.
-- **Annotations**: right-click a cell to add a note (shown with an orange
-  dot); shift+drag to label a rectangular region
-- **Keyboard shortcuts**: arrow keys (step), Shift+arrows (step by batch),
-  Space (play/pause), `R` (reset), `N` (noise), `W` (waste cleanup), `F`
-  (fit), `+`/`-` (zoom), `E` (edit mode), `?` (help overlay)
+1. Load **agent-v1-narrow-w46** from the dropdown.
+2. Click **Food**. This turns on the free-food cheat, which keeps
+   refilling the agent's fuel row.
+3. Click **Noise**, and set a rate of 200 to 300 flips per million
+   rounds and any seed. Seed 8 gives a long run in the narrow agent.
+4. Press Space to play. Raise the batch size to speed up.
 
-## ifb (intermediate fb)
+Things to watch for:
 
-A Janus-like imperative language that compiles to fb2d grid files:
+- A cell turns **yellow** when noise flips one of its bits, and goes
+  back to normal when the other copy's interoceptor reaches it.
+- A cell turns **red** when it has two flipped bits. The scanning copy
+  fixes it by reading its own corresponding cell.
+- After a repair, or when the hunger countdown runs out, the
+  instruction pointer drops into the rows below the main code. That is
+  the metabolism. The gold **EX** marker on the green food row moves
+  east, turning food into zeros.
+- Press the back arrow at any time. The whole world, noise included,
+  runs backward exactly.
 
-```
-var n = 5
-var result = 1
-var acc = 0
-var count = 0
+Without the GUI:
 
-while n do
-    count += n
-    while count do
-        acc += result
-        count -= 1
-    end
-    swap acc result
-    zero acc
-    n -= 1
-end
-// result = 120 (5!)
+```bash
+python3 fb2d.py
 ```
 
-## Project Structure
+and then `load agent-v1-narrow-w46`, `run 1000`, `back 1000`, `show`,
+`help`.
+
+## What is real and what is a cheat
+
+In the spirit of thermodynamic honesty, here is what the current agent
+does and does not earn for itself.
+
+It really does:
+
+- detect and repair every single-bit error in its own code, and every
+  double-bit error that the partner copy can supply;
+- pay for each repair in zeros, and produce those zeros itself by
+  compressing its food;
+- run on physics in which every step, including the noise, is exactly
+  reversible.
+
+It does not yet:
+
+- **find its own food.** The "free food" switch refills the fuel row
+  from outside and carries the garbage away. This is an open boundary
+  to the outside world, like the sun and the night sky. Without it the
+  agent starves.
+- **digest anything interesting.** Food is runs of identical cells,
+  the simplest possible redundancy. Compressing something like
+  Wikipedia, as the name hopes, is a distant goal.
+- **survive noise everywhere.** Noise hits the code. It does not hit
+  the working cells (the "stomach"), the fuel row, or the positions of
+  the instruction pointer and heads. A flip in the stomach is usually
+  fatal.
+- **live forever.** At 300 flips per million rounds the narrow agent
+  survives a median of about 2.9 million rounds, long enough to absorb
+  several hundred flips, before some corruption gets executed and
+  derails an instruction pointer. Details are in
+  [`docs/agent.md`](docs/agent.md#how-long-it-lives).
+- **reproduce, or arise by itself.** The agent is hand-designed. This
+  is a project about self-maintenance, not about the origin of life.
+
+## Where it is going
+
+- **Noise everywhere**, including the stomach, and noise that is part
+  of the reversible physics instead of being injected from outside.
+- **Replication.** Repairing a two-bit error already means copying a
+  cell from another instance. An agent with zeros to spare could write
+  a whole spare copy. Deacon's point is that self-repair and
+  reproduction are two sides of one coin.
+- **Boundaries the agent discovers**, in a world whose background is
+  not zeros, so that "what is me" is something the agent works out.
+- **Better compression**, and eventually learning to compress, since
+  an agent that eats compressible data is rewarded for modeling its
+  world.
+- **Many agents, competition and selection.**
+- **Measuring it as a dissipative structure**: entropy production,
+  and the "free entropy" of the environment that the agent runs on.
+
+See [`docs/roadmap.md`](docs/roadmap.md).
+
+## Relation to "Computational Life"
+
+fb2d descends from BFF, the Brainfuck-like language of Agüera y Arcas
+et al., ["Computational Life"](https://arxiv.org/abs/2406.19108)
+(2024). The name is the joke: fb is "fuckbrain", Brainfuck made
+reversible.
+
+The two projects ask complementary questions. In "Computational Life",
+self-replicators emerge spontaneously from random programs, on a
+substrate where copying is an overwrite and costs nothing. Here, a
+designed agent maintains itself on a substrate where overwriting is
+impossible and every copy or correction must be paid for. The Wikivore
+does not replicate and did not emerge. Whether spontaneous emergence
+and thermodynamic constraint can be had together is an open question,
+and a hard one, because an emerging replicator on a reversible
+substrate must solve the fuel problem as well as the copying problem.
+Some notes on the paper are in
+[`docs/computational-life-notes.md`](docs/computational-life-notes.md).
+
+## Documentation
+
+| Document | What it covers |
+|----------|----------------|
+| [`docs/philosophy.md`](docs/philosophy.md) | The motivation at length: agency, entropy, Deacon, algorithmic thermodynamics, open questions |
+| [`docs/agent.md`](docs/agent.md) | How the fb2d agent works: anatomy, immune system, metabolism, hunger, noise, lifetime |
+| [`docs/fb2d.md`](docs/fb2d.md) | The language: design constraints, cells, heads, mirrors, what reversibility demands |
+| [`docs/isa.md`](docs/isa.md) | Full instruction set reference (62 opcodes) |
+| [`docs/gui.md`](docs/gui.md) | Using the browser GUI and the command-line REPL |
+| [`docs/roadmap.md`](docs/roadmap.md) | Future goals and open problems |
+| [`docs/journey.md`](docs/journey.md) | History of the project |
+| [`docs/README.md`](docs/README.md) | Index of all the documents, including design notes |
+
+## Repository layout
 
 ```
-fb2d.py                          Simulator (interactive REPL, 16-bit cells)
-fb2d_server.py                   Flask server for browser GUI
-fb2d_gui.html                    Browser-based GUI simulator
-ifbc.py                          ifb-to-fb2d compiler
-pools.py                         Reversible waste pool + noise pool
-test_pools.py                    Pool tests (waste, noise, integration)
-test_reversibility.py            Exhaustive opcode reversibility proof
-test_instruction_fetch.py        Instruction fetch rule tests (v1.17)
-programs/                        Example programs and demos
-  agent-v1-narrow.py                 Narrow self-fueling agent (W=46, ★ flagship)
-  agent-v1-narrow-w46.fb2d          Loadable state: narrow agent
-  agent-v1.py                       Wide self-fueling agent (W=89)
-  agent-v1-w89.fb2d                 Loadable state: wide agent
-  compare-agents-mttf.py            Empirical MTTF comparison under noise
-  metabolism-v1.py                   Standalone metabolism loop tests
-  metabolism-v1-manual.fb2d          Hand-built metabolism prototype
-  immunity-gadgets-v8-correction-mask.py  V-opcode dual gadgets (147 ops)
-  immunity-gadgets-v5-low-waste.py   Low-EX-waste dual gadgets (374 ops)
-  dual-gadget-demo.py               IX copy-down correction + GadgetBuilder
-  hamming.py                         Hamming(16,11) encode/decode/inject
-  sweep-model.py                     Ping-pong vs rewind-loop comparison
-  carry-demo.py                      Multi-cell carry arithmetic demo
-  factorial.ifb / factorial.fb2d     Factorial (compiled from ifb)
-docs/                            Design documents
-  isa.md                         ISA reference (62 opcodes, v1.14)
-  tc_proof_sketch.md             Turing completeness proof sketch
-  theory-notes.md                Local vs global reversibility, thermodynamic analogies
-CLAUDE.md                        Detailed project context for AI assistants
+fb2d.py                 The simulator and command-line REPL
+fb2d_server.py          Flask server for the browser GUI
+fb2d_gui.html           The browser GUI
+pools.py                Reversible noise injection and waste cleanup
+ifbc.py                 Compiler from a small imperative language (ifb) to fb2d
+programs/               Agent builders, saved grids (.fb2d), tests, experiments
+  agent-v1-narrow.py      The narrow agent (38×46), the main example
+  agent-v1.py             The wide agent (26×89)
+  compare-agents-mttf.py  Lifetime measurements under noise
+docs/                   Documentation
+fb1d.py, fb1d.html      A one-dimensional sibling language and its agent
+fb1d8.py, fb1d8.html    An 8-bit teaching version of the 1D language
+lattice-gas/            The project's starting point: a reversible lattice gas
+old-files/, old-programs/   Earlier versions, kept for reference
+CLAUDE.md               Detailed working notes for AI coding assistants
 ```
 
-## Status
+**A one-dimensional sibling.** fb2d went to two dimensions because
+reversible branching and looping seemed to need it. That turned out to
+be wrong: `fb1d.py` is a reversible, valid-everywhere language on a
+one-dimensional tape, much closer to BFF, and the agent has been ported
+to it (`programs/fb1d-agent-m4.py`, and `fb1d.html` in a browser, with
+no server). See [`docs/fb1d-port-plan.md`](docs/fb1d-port-plan.md).
 
-This is active research software. The language design is at v1.15
-(62 opcodes + NOP). Recent milestones:
+## Tests
 
-- **Narrow self-fueling agent** (agent-v1-narrow, W=46, ★ current flagship):
-  dual immunity gadget with XOR-based metabolism and hunger timer
-  (HUNGER_PERIOD=100). 38×46 = 1748 cells — 24% smaller than the wide
-  agent. CODE_LEFT=4 frees col 3 as the hunger express lane through
-  code rows. Probe ? at col 43, pre-syndrome ? at col 42. MTTF
-  comparison (compare-agents-mttf.py) verified seed-for-seed against
-  the GUI server.
-- **Wide self-fueling agent** (agent-v1, W=89): same architecture, wider
-  grid (26×89 = 2314 cells), HUNGER_PERIOD=300. ~3-4× longer MTTF
-  under noise due to more fuel and wider correction margins.
-- **V-opcode correction** (v8, 147 ops): replaces 160 ops of syndrome
-  computation with a single `V` opcode. 4.8-6.8x longer MTTF than v5.
-  Pre-syndrome filter (`I T ?`) lets 95% of cells bypass in ~84 steps.
-  Copy-over row handles 2-bit errors via partner cell consultation.
-- **Reversibility guards** (v1.13-v1.14): IP-cell write guard, G value
-  guard, CL-overlap guard. Payload arithmetic bijective on all 65536
-  cell values. Verified with 2M-step round-trip (466 noise flips, 0 diffs).
-- **d_min=4 opcode encoding**: [11,6,4] linear code ensures single
-  data-bit errors execute the correct opcode, not NOP or wrong opcode.
-- **Multi-IP support**: interleaved round-robin with independent heads,
-  full reversibility.
+Each of these runs in seconds.
 
-Next steps: adaptive sweep boundaries via IX + boundary cell probe,
-agents in non-zero background environments.
+```bash
+python3 programs/agent-v1-narrow.py
+```
+
+```bash
+python3 programs/agent-v1.py
+```
+
+```bash
+python3 programs/metabolism-v1.py
+```
+
+```bash
+python3 programs/immunity-gadgets-v8-correction-mask.py
+```
+
+```bash
+python3 test_reversibility.py
+```
+
+```bash
+python3 test_pools.py
+```
+
+```bash
+python3 -m unittest test_instruction_fetch
+```
+
+```bash
+python3 ifbc.py --test-all
+```
+
+The first builds the narrow agent and checks that it cycles and that
+10,000 steps forward and back restore the starting state. The second
+builds the wide agent. The next two test the metabolism and the immune
+system separately. `test_reversibility.py` runs every grid-writing
+instruction forward and back under every way the heads can overlap. Lifetime measurements are slower; see
+`python3 programs/compare-agents-mttf.py --help`.
+
+## Status and acknowledgements
+
+This is research software and changes often. The instruction set has
+grown by accretion (each instruction was added to meet a need) and is
+larger than it has to be.
+
+The instruction-register idea in `docs/sams-ir-idea.text` is Sam
+Eisenstat's. The current instruction fetch rule was contributed by
+Martin Biehl. Much of the code was written with Claude Code.
+
+Works the project leans on:
+
+- Terrence Deacon, *Incomplete Nature: How Mind Emerged from Matter*
+  (2013).
+- Aram Ebtekar and Marcus Hutter, "Foundations of Algorithmic
+  Thermodynamics", *Physical Review E* 111 (2025).
+- Blaise Agüera y Arcas et al., "Computational Life: How Well-formed,
+  Self-replicating Programs Emerge from Simple Interaction" (2024).
+- Charles Bennett, "The Thermodynamics of Computation: A Review" (1982).
+- Rolf Landauer, "Irreversibility and Heat Generation in the Computing
+  Process" (1961).
+- Daniel Dennett, "Artificial Life as Philosophy", *Artificial Life* 1
+  (1994).
 
 ## License
 
-This project is licensed under the [GNU General Public License v3.0](LICENSE).
+[GNU General Public License v3.0](LICENSE).

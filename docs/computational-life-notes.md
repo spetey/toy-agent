@@ -74,8 +74,9 @@ Alexander Mordvintsev, Eyvind Niklasson, Ettore Randazzo, Luca Versari
 ## Key Insight for fb2d Evolution
 
 The SUBLEQ result suggests **minimum replicator/gadget length** is the
-critical bottleneck for spontaneous emergence. fb2d's Hamming gadget at
-~253 ops is much longer than BFF's ~8-byte replicators. This means:
+critical bottleneck for spontaneous emergence. fb2d's correction gadget,
+at 147 instructions for immunity alone, is much longer than BFF's ~8-byte
+replicators. This means:
 
 - Spontaneous abiogenesis of correction gadgets in fb2d is unlikely
 - But *seeded* evolution (start with a working gadget, let it evolve

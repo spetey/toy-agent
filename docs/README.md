@@ -1,0 +1,57 @@
+# Documentation index
+
+Start with the project [README](../README.md). Then:
+
+## The main documents
+
+| Document | Read it for |
+|----------|-------------|
+| [philosophy.md](philosophy.md) | Why the project exists: agency and entropy, thermodynamic honesty, Deacon's autogen, what the agent does and does not show |
+| [agent.md](agent.md) | How the fb2d agent works: anatomy, the immune cycle, metabolism, hunger, the noise model, measured lifetimes |
+| [fb2d.md](fb2d.md) | The language: its four requirements, the execution model, cells and codes, what reversibility demands |
+| [isa.md](isa.md) | The instruction set reference: every opcode with exact semantics, read rules, and guards. Also as [isa.html](isa.html) and [isa.pdf](isa.pdf) |
+| [gui.md](gui.md) | Using the browser GUI and the command-line REPL: controls, colors, editing |
+| [roadmap.md](roadmap.md) | Future goals and open problems |
+| [journey.md](journey.md) | The history of the project in order |
+
+## Theory
+
+| Document | Read it for |
+|----------|-------------|
+| [theory-notes.md](theory-notes.md) | Microscopic reversibility and macroscopic information loss; Landauer; Poincaré recurrence |
+| [tc_proof_sketch.md](tc_proof_sketch.md) | Sketch of Turing completeness by counter machine simulation |
+| [computational-life-notes.md](computational-life-notes.md) | Notes on Agüera y Arcas et al., "Computational Life", and how fb2d relates to BFF |
+
+## Design notes
+
+These record how particular pieces were worked out. They were written
+at the time and some describe versions that have since been replaced.
+
+| Document | Subject |
+|----------|---------|
+| [i-opcode-design.md](i-opcode-design.md) | The `I` (syndrome) and `V` (correction mask) instructions |
+| [barrel-shifter-correction.md](barrel-shifter-correction.md) | Hamming correction built from rotations and XORs, before `V` existed |
+| [nested-loops-notes.md](nested-loops-notes.md) | Reversible loops, breadcrumbs, and nesting |
+| [interleaved-gadget-design.md](interleaved-gadget-design.md) | An alternative layout with the two copies interleaved row by row (not built) |
+| [prefix-encoding-design.md](prefix-encoding-design.md) | Variable-length integers for unbounded arithmetic (explored, not adopted) |
+| [fb2d-gui-notes.md](fb2d-gui-notes.md) | Early notes toward the browser GUI |
+| [sams-ir-idea.text](sams-ir-idea.text) | Sam Eisenstat's instruction-register idea for reversibility in one dimension |
+
+## The one-dimensional languages
+
+| Document | Subject |
+|----------|---------|
+| [fb1d8_notes.md](fb1d8_notes.md) | fb1d8: a small 8-bit reversible, valid-everywhere language on a tape, and why it works |
+| [fb1d-port-plan.md](fb1d-port-plan.md) | Porting the agent to one dimension: the 16-bit language, layout, milestones, open questions |
+| [fb1d-m4-metabolism-design.md](fb1d-m4-metabolism-design.md) | Metabolism and hunger in the 1D agent |
+
+## Older material
+
+[old-docs/](old-docs/) holds references for earlier versions of the
+language, kept for the record.
+
+## For AI coding assistants
+
+[`CLAUDE.md`](../CLAUDE.md) at the top of the repository is a dense
+working reference: file-by-file notes, the instruction tables, layout
+details, and a log of design decisions with the reasons for them.

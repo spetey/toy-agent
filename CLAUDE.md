@@ -26,13 +26,23 @@ by noise. The agent runs on **fb2d**, a reversible, Turing-complete,
 valid-everywhere 2D programming language based on Google's BFF from the
 Computational Life paper (itself based on Brainfuck).
 
+The point of the reversible substrate is philosophical: on it, error
+correction cannot erase information for free, so the agent must pay for
+repairs with known-zero cells that it earns by compressing its
+environment. That makes it a test case for Terrence Deacon's account of
+agency as reciprocal self-maintenance against entropy. The human-facing
+statement of this is the README and `docs/philosophy.md`; keep them in
+step with any change to what the agent does or what the simulator
+supplies for free (noise, food, waste removal).
+
 ## Key Properties
 
 - **Reversible**: every state has a unique predecessor, inferred from state
   alone (no history needed). `step_back()` is purely deductive.
 - **Valid everywhere**: every 16-bit cell value selects an opcode or NOP.
   Every grid configuration is a valid program state, even with invalid parity.
-- **Turing-complete**: proven via counter machine simulation (see
+- **Turing-complete**: argued via counter machine simulation, given an
+  unlimited supply of zeros (a proof sketch, not a checked proof; see
   `docs/tc_proof_sketch.md`). A fixed finite grid of 16-bit cells has a
   finite state space; unbounded computation requires unbounded storage.
 
@@ -210,6 +220,31 @@ fb2d is a 2D reversible esoteric language where:
   `load`/`save` in fb2d.py defaults to this directory.
 
 ### Documentation
+
+Human-facing docs, rewritten 2026-12 as the landing pages for the
+project. `docs/README.md` is the index of everything under `docs/`.
+
+- **`README.md`** — Landing page: what the Wikivore is, the
+  philosophical argument in brief, the main ideas, how to run it, what
+  is real and what is a cheat, future goals.
+- **`docs/philosophy.md`** — The motivation at length: agency and
+  entropy, thermodynamic honesty, Landauer, Deacon's autogen and how
+  the agent maps onto it, lessons learned, where the analogy is
+  strained, references.
+- **`docs/agent.md`** — How the fb2d agent works, for a reader new to
+  it: anatomy, three layers of redundancy, immune cycle, stomach and
+  zero budget, metabolism, hunger, noise and the cheats, measured
+  lifetimes, design history (v5 to agent-v1).
+- **`docs/fb2d.md`** — The language for a newcomer: four requirements,
+  execution model, heads, cells and the two codes, what reversibility
+  demands (guards, breadcrumbs, uncomputation), TC status, ifb.
+- **`docs/isa.md`** — The exact instruction set reference.
+- **`docs/gui.md`** — Using the browser GUI and the REPL (controls,
+  colors, editing).
+- **`docs/roadmap.md`** — Future goals and open problems.
+- **`docs/journey.md`** — History of the project in order.
+
+Design notes and theory:
 
 - **`docs/tc_proof_sketch.md`** — Turing completeness proof sketch via
   counter machine simulation using Fredkin dispatch blocks.
@@ -501,10 +536,11 @@ output x            // write to EX trail, zero var
 
 ## Current Limitations / Open Problems
 
-1. **8-bit cell values**: all arithmetic is mod 256. Variables > 255 wrap.
-   This makes the system an LBA, not truly TC.
+1. **Bounded cell values**: payload arithmetic is mod 2048 (11 data bits;
+   mod 256 in the old 8-bit cells). Larger variables wrap. On a fixed
+   grid this makes the system an LBA, not truly TC.
 
-2. **Unbounded loops**: the EX breadcrumb (`P`) wraps at 256 iterations,
+2. **Unbounded loops**: the EX breadcrumb (`P`) wraps at 2048 iterations,
    causing the loop entry check `(` to misfire. Nested loops mitigate this
    via monotonic EX advance, but single loops are still bounded.
 

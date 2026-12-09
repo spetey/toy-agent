@@ -1,6 +1,11 @@
-# The Journey to fb2d v1.9
+# The journey so far
 
-A brief history of building a self-correcting reversible agent.
+A brief history of building a self-correcting, self-feeding reversible
+agent, in the order things happened. Names and numbers in each section
+are those of the time. In particular the garbage pointer `GP` was later
+renamed `EX` (exteroceptor), the scan head `H2` was renamed `IX`
+(interoceptor), and cells were 8 bits wide until the 16-bit upgrade.
+For the current design see [agent.md](agent.md) and [fb2d.md](fb2d.md).
 
 ## Origins: Lattice Gas
 
@@ -106,6 +111,9 @@ Solution: the H2 scan head with 4 new opcodes:
   cell
 - `V` (`swap([CL], [H2])`): test bridge for future boundary detection
 
+(`M` and this `V` were later dropped. `M` gave way to a second `m`,
+and the letter `V` now names the correction-mask instruction.)
+
 Critical design insight: `m` must be raw 16-bit XOR (not payload
 arithmetic with parity re-encoding), because the correction gadget needs
 to see the corrupted raw bits to compute the syndrome. Payload arithmetic
@@ -191,10 +199,80 @@ is ~0.2 cells per scan step — down from ~2 in v4.
 P-wrapping safety: with 2P per non-boundary cycle (even step from odd
 start), the payload stays odd and never hits 0. Width < 1024 is safe.
 
+## v7 and v8: Syndrome Instructions
+
+Two instructions moved work from the agent's program into the physics.
+
+`I` (v7) XORs the Hamming syndrome of the cell under IX into a local
+cell. The agent can now test a remote cell's integrity before copying
+it, so a clean cell is dismissed in about 84 steps. The same test
+distinguishes one flipped bit from two, which made it possible to add
+a **copy-over** path: a cell with two flipped bits is restored from the
+scanning gadget's own cell at the same position.
+
+`V` (v8) XORs the correction mask, a single 1 at the position the
+syndrome names, into a local cell. This replaced the syndrome
+computation, the barrel shifter, and their uncomputation, about 160
+instructions in all. The gadget shrank from 374 instructions to 147,
+sweeps became twice as fast, and time to failure under noise grew by a
+factor of about five to seven over v5.
+
+Along the way, three more guards were added so that reversibility
+holds even after noise has scrambled the heads: no write to the cell
+the IP is standing on, no rotation of the cell that supplies its own
+rotation amount, and no loading of an out-of-range head position.
+
+## Metabolism: agent-v1
+
+With the immune system cheap enough, the unlimited pool of zeros was
+replaced by finite food. The metabolism walks EX east along a fuel row
+and XORs a reference cell into a run of identical cells, turning the
+duplicates into zeros. Loops in the metabolism re-enter through gates
+that test EX or CL. The gadget grew three rows.
+
+The first self-feeding agent ate after every one-bit correction. In a
+quiet environment that was too seldom, since boundary checks also cost
+zeros, and the agent starved. A **hunger timer** fixed this: a
+countdown on the clean path that sends the IP to eat after every 300
+clean cells (100 in the later narrow agent).
+
+The simulator's waste-cleanup switch was replaced by a "free food"
+switch that refills the fuel row when food runs low.
+
+## The Narrow Agent
+
+The wide agent laid its 147 correction instructions along one long row
+(89 columns). Folding the code into six serpentine rows gave a 38×46
+grid, 24% fewer cells. `programs/compare-agents-mttf.py` was written
+to measure lifetimes of both under noise, with failure defined by
+broken invariants.
+
+## Raw Instruction Fetch (v1.17)
+
+For a short time (v1.16) the IP applied Hamming correction to each
+cell before decoding it. Martin Biehl showed this was redundant: the
+instruction code already tolerates one flipped data bit, parity bits
+never matter to it, and on three or more flips the extra stage made
+things worse more often than better. v1.17 removed it. Instruction
+fetch now ignores parity entirely, and parity is a resource for the
+agent's repair program alone.
+
+## One Dimension After All
+
+An early attempt at a one-dimensional reversible language had been
+abandoned with an argument that it could not work. The argument was
+wrong. A design with symmetric bracket conditions, in which the test
+that skips a loop is the same as the test that repeats it, is
+reversible with no history at all (`fb1d8.py`, an 8-bit teaching
+version). `fb1d.py` extends it with 16-bit Hamming cells and an
+interoceptor, and the agent has been ported in stages: one immune
+gadget, a mutually correcting pair, then metabolism and hunger
+(`programs/fb1d-agent-m4.py`).
+
 ## Where It Stands
 
-The v5 low-waste architecture is the current proof of concept: two
-agents on a shared grid, each correcting the other's code, resilient to
-continuous noise, with near-zero resource consumption on clean cells.
-What remains is closing the resource loop — metabolism, where the agent
-earns its clean zeros by compressing environmental data into fuel.
+Both the two-dimensional and the one-dimensional agents close the
+resource loop: they repair themselves under noise and pay for the
+repairs with zeros earned by compressing food. They still depend on
+the simulator for noise, for food delivery, and for a reliable
+executor. What comes next is in [roadmap.md](roadmap.md).
