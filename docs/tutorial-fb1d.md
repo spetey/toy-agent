@@ -1,6 +1,6 @@
 # fb1d in eight small steps
 
-*Authored or modified by Claude, 2026-12-09 (v1.0).*
+*Written by Claude, 2026-12-09 (v1.1).*
 
 fb1d is the one-dimensional sibling of fb2d: the same 16-bit cells and
 the same rule that every step can be undone, on a tape instead of a
@@ -15,7 +15,10 @@ order.
 ## Setting up
 
 Open the file `fb1d.html` in a browser. No server or installation is
-needed.
+needed, but the file has to be on your computer: GitHub shows its
+source text and does not run it. Download the repository (the green
+**Code** button, then "Download ZIP"), or just that one file, and
+double-click it.
 
 Choose **blank** in the **example** list. Scroll down past the tape to
 the panel **Your program (blank tape)**. It has a box for your program

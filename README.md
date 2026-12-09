@@ -2,6 +2,22 @@
 
 The Wikivore is a toy agent that has to work to stay alive.
 
+> **Read next:** [why build it](docs/philosophy.md) ·
+> [how the agent works](docs/agent.md) ·
+> [a hands-on tutorial](docs/tutorial-fb2d.md) ·
+> [the language](docs/fb2d.md) ·
+> [proofs of Turing completeness](docs/turing-completeness.md) ·
+> [where it is going](docs/roadmap.md) ·
+> [all documents](docs/README.md)
+>
+> **Who wrote this.** The project, its philosophical argument and its
+> design decisions are Steve's. The documentation in this repository,
+> this page included, was written by Claude, Anthropic's AI model,
+> working with him; where it states the philosophy it draws on his
+> notes, talks and drafts. Most of the code was written by Claude too.
+> The proofs and measurements are checked by the test scripts named
+> beside them, not by an independent human referee.
+
 It is a block of code on a noisy grid. Random bit flips corrupt it, and
 it repairs itself. The grid's "physics" is **reversible**: no operation
 can erase information. So the agent cannot simply overwrite a bad bit
@@ -176,6 +192,12 @@ and then `load agent-v1-narrow-w46`, `run 1000`, `back 1000`, `show`,
 teaches fb2d in seven tiny programs you step through in the same GUI,
 and [`docs/tutorial-fb1d.md`](docs/tutorial-fb1d.md) does the same for
 the one-dimensional language.
+
+**Nothing runs on the GitHub page itself.** GitHub shows these files;
+it does not execute them. The 2D simulator is a small Python program
+that you run on your own machine, as above. The 1D workbench,
+`fb1d.html`, is a single self-contained web page: download it and open
+it in a browser.
 
 ## What is real and what is a cheat
 
@@ -389,7 +411,9 @@ larger than it has to be.
 
 The instruction-register idea in `docs/sams-ir-idea.text` is Sam
 Eisenstat's. The current instruction fetch rule was contributed by
-Martin Biehl. Much of the code was written with Claude Code.
+Martin Biehl. The one-dimensional reversible design is Aram Ebtekar's,
+found with ChatGPT. The documentation and most of the code were written
+by Claude (Anthropic), in Claude Code, at Steve's direction.
 
 Works the project leans on:
 

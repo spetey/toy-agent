@@ -1,6 +1,6 @@
 # fb2d in seven small steps
 
-*Authored or modified by Claude, 2026-12-09 (v1.0).*
+*Written by Claude, 2026-12-09 (v1.1).*
 
 A hands-on introduction to the language the Wikivore is written in. It
 takes about half an hour, needs no background beyond having seen some
@@ -15,6 +15,11 @@ For the ideas behind the design, read [fb2d.md](fb2d.md) afterwards. For
 the complete instruction list, see [isa.md](isa.md).
 
 ## Setting up
+
+The simulator is a small Python program that runs on your own computer
+and shows itself in your browser. It cannot run on the GitHub page.
+Download the repository (the green **Code** button, then "Download
+ZIP", or `git clone`), and in its folder:
 
 ```bash
 pip install flask

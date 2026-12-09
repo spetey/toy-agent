@@ -1,5 +1,7 @@
 # Using the simulator
 
+*Written by Claude, working with Steve.*
+
 There are two ways to run fb2d: a browser GUI, which is the best way to
 watch the agent, and a command-line REPL.
 

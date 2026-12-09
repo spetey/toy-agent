@@ -1,5 +1,9 @@
 # Documentation index
 
+*The documents here were written by Claude, Anthropic's AI model,
+working with Steve, whose project this is. Where they state the
+philosophical argument they draw on his notes, talks and drafts.*
+
 Start with the project [README](../README.md). Then:
 
 ## The main documents

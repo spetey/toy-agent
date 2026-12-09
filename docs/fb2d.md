@@ -1,5 +1,7 @@
 # fb2d: the language
 
+*Written by Claude, working with Steve.*
+
 fb2d is the "physics" of the Wikivore's world. This document explains
 its design and what it is like to program in. The complete instruction
 list, with exact semantics, is in [isa.md](isa.md).

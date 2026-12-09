@@ -1,5 +1,7 @@
 # The journey so far
 
+*Written by Claude, working with Steve.*
+
 A brief history of building a self-correcting, self-feeding reversible
 agent, in the order things happened. Names and numbers in each section
 are those of the time. In particular the garbage pointer `GP` was later

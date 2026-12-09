@@ -1,6 +1,7 @@
 # Turing completeness of fb2d and fb1d
 
-*Authored or modified by Claude, 2026-12-09 (v1.0). This replaces
+*Written by Claude, 2026-12-09 (v1.1); the proofs are Claude's and are
+checked by the test scripts named below, not by a human referee. This replaces
 `tc_proof_sketch.md`, which is kept for its history and for its discussion
 of the blank-background requirement.*
 

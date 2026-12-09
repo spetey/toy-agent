@@ -1,5 +1,7 @@
 # How the Wikivore works
 
+*Written by Claude, working with Steve.*
+
 This document describes the fb2d agent: its parts, what it does on
 each cycle, what it spends and earns, and how long it lasts under
 noise. For why the agent is built this way, see

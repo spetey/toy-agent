@@ -1,5 +1,10 @@
 # Why a reversible agent? The philosophical motivation
 
+*Written by Claude from Steve's notes, talk and paper drafts. The
+argument is his. The wording is Claude's, and so are three of the
+reservations near the end: on redundancy versus reciprocity, on the
+noise-free executor, and on the arrow of time.*
+
 This document explains what the Wikivore is for. The
 [README](../README.md) has the short version; the mechanics are in
 [agent.md](agent.md).

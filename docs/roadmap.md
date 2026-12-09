@@ -1,5 +1,7 @@
 # Roadmap and open problems
 
+*Written by Claude, working with Steve.*
+
 Where the Wikivore stands and where it is meant to go. The ordering is
 roughly from near to far. Nothing here is scheduled.
 
