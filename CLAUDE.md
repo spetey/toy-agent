@@ -237,6 +237,38 @@ fb2d is a 2D reversible esoteric language where:
   factorial) + garbage-free FOR loop macro. Refutes the 1D "wall" in
   `docs/old-docs/fb1d-v0-notes.md`; see `docs/fb1d8_notes.md`.
   REPL: `python3 fb1d8.py`. Tests: `python3 fb1d8.py --test`
+- **`programs/soup/`** — M6, the reversible primordial soup (2026-12-05):
+  Agüera y Arcas et al.'s "Computational Life" protocol on fb1d8, with
+  a zero reservoir.  Results: `docs/fb1d-soup-results.md`; the map it
+  follows: `docs/fb1d-soup-feasibility.md`.
+  `fb1d8_core.h` is fb1d8's step (and deductive step-back) in C++,
+  checked against `fb1d8.py` by `check_core.py`.  `fb1d8_soup.cc` is
+  the engine (`build.sh`; needs Homebrew brotli): two protocols,
+  `--protocol cubff` (the authors' protocol reproduced bit for bit:
+  SplitMix64 init, seeded pairing, byte-replacement mutation, heads
+  reset to 0, run ends when p leaves the pair) and `--protocol
+  reversible` (per-program heads and an idle-counting p modulo
+  128 + 8192, XOR noise from the same stream; every epoch is a
+  bijection, `--reverse-check E` runs E epochs forward and back and
+  compares); `--lang bff` runs cubff's BFF for the controls; the
+  zero-partner replicator detector (program + 64 zeros -> two copies,
+  plus mirror copies, own-heads copies and the eraser reaction
+  S + S -> S + Z) runs at every log line; `--zero-frac z` (whole
+  all-zero programs or `--zero-mode tail`), `--seed-program`
+  (cubff notation, padded with `A`), `--robustness PROG` (a program
+  against 20000 random partners in both slots), `--save-init`
+  (cubff's checkpoint format, so cubff can `--load` the same soup).
+  `cubff/fb1d8_noheads.cu` is fb1d8 as a cubff language; `build_cubff.sh`
+  builds the authors' code (expected at `external/cubff`, git-ignored,
+  no OpenMP on macOS) with it copied in.  `fb1d_soup_pilot.py` is the
+  16-bit fb1d pilot on `fb1d.py`'s Machine (pure Python, 2^12 programs).
+  Hand-built fb1d8 replicator: `0[}}>][.<{]` + nonzero filler (10 code
+  bytes behind a leading zero; `<<` after the loop parks head a in the
+  partner); it also runs unchanged in 16-bit fb1d.  Runs:
+  `run_bff_baseline.sh`, `run_fb1d8_soups.sh`, `run_bff_seeded.sh`,
+  `run_fb1d16_pilot.sh`; CSVs and PNGs in `results/`, plotted by
+  `plot_results.py` (`agent-venv/bin/python`, which has numpy,
+  matplotlib and brotli).
 - **`fb1d8.html`** — Browser workbench for fb1d8 (self-contained, open the
   file directly, no server). Own JS interpreter + the same example
   programs and macros as fb1d8.py. Color-coded ops, hover inspector
@@ -298,6 +330,18 @@ fb2d is a 2D reversible esoteric language where:
   bracket conditions give 1D reversibility with no history, verification
   summary, programming idioms (IF-ZERO, walk, garbage-free FOR), caveats
   (nonlocal jumps).
+- **`docs/fb1d-soup-feasibility.md`** — M6 map (2026-11-25): in a
+  reversible language a copy is XOR, so replicators need zero partners;
+  a bijective epoch bounds the replicator fraction by the zero fraction.
+- **`docs/fb1d-soup-summary.md`** / **`.pdf`** — Four-page summary of M6
+  for Steve (2026-12-05): the Computational Life paper, the fb1d8
+  replication attempt and its expectations, the results, with figures.
+  PDF: `cd docs && pandoc fb1d-soup-summary.md --pdf-engine=weasyprint
+  --css <css> -o fb1d-soup-summary.pdf` (pandoc and weasyprint from Homebrew).
+- **`docs/fb1d-soup-results.md`** — M6 results (2026-12-05): BFF
+  baseline in cubff, fb1d8 under both protocols from uniform soups and
+  with zero reservoirs, seeded replicators against z, the 16-bit pilot;
+  what the information argument predicted and what held.
 - **`docs/fb1d-port-plan.md`** — Plan for porting the Wikivore to fb1d:
   the 16-bit language extension (16-bit Hamming cells, ix head with
   m/I/V/j, multi-IP), tape layout, gadget program sketch with the
@@ -691,6 +735,14 @@ python3 programs/fb1d-mttf.py --agent m4b --rates 100,200,300 --seeds 10   # M4b
 python3 programs/fb1d-mttf.py --agent m4 --rates 100,200,300 --seeds 10    # M4, conveyor
 python3 programs/fb1d-mttf.py --agent m3 --rates 100,200,300 --seeds 10    # M3, ~1 min
 python3 programs/fb1d-mttf.py --rates 100,200,300 --seeds 10 --fb2d-narrow # + fb2d, ~45 min
+
+# M6 soup (fb1d8 engine, cubff, 16-bit pilot; see programs/soup/):
+programs/soup/build.sh && programs/soup/fb1d8_soup --selftest   # core, reversal, replicators
+python3 programs/soup/check_core.py                             # C++ core vs fb1d8.py
+programs/soup/build_cubff.sh                                    # authors' code + fb1d8 language
+programs/soup/fb1d8_soup --protocol reversible --num 4096 --epochs 40 --reverse-check 40 --quiet
+programs/soup/run_bff_baseline.sh; programs/soup/run_fb1d8_soups.sh   # the experiments (~1-2 h)
+agent-venv/bin/python programs/soup/plot_results.py             # PNGs + results/summary.md
 
 # fb1d8 (8-bit 1D language, formerly RBFF): bijectivity + round-trips:
 python3 fb1d8.py --test

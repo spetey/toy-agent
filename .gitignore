@@ -3,3 +3,5 @@ venv-agent/
 agent-venv/
 .claude/
 programs/fb1d-mttf-last.csv
+external/
+programs/soup/fb1d8_soup
