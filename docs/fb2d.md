@@ -48,11 +48,13 @@ light. A *conditional* mirror deflects only if some cell is zero (or
 nonzero), and otherwise lets the IP pass straight through. Loops are
 rectangles of mirrors that the IP circulates around.
 
-This is why the language is two-dimensional. On a line, a conditional
-branch has nowhere to go; on a plane, the two outcomes are simply two
-directions. (A reversible one-dimensional design does exist, using
-matched brackets with symmetric conditions. See
-[fb1d8_notes.md](fb1d8_notes.md).)
+This is how the language came to be two-dimensional: on a plane, the
+two outcomes of a test are simply two directions. It was not, as first
+thought, the only way. A reversible one-dimensional design exists, using
+matched brackets that test the same cell at both ends; see
+[fb1d8_notes.md](fb1d8_notes.md) and [tutorial-fb1d.md](tutorial-fb1d.md).
+The plane remains the project's main line because it leaves room for an
+agent to build a copy of itself beside itself, which a line does not.
 
 Several IPs can share one grid. They take turns, one step each per
 round. Each IP has its own heads.
@@ -190,19 +192,27 @@ here the blank tape is the thing the agent has to work for.
 
 ## Turing completeness
 
-fb2d can simulate a counter machine, given an unlimited supply of
-zeros and an unlimited grid. The construction is in
-[tc_proof_sketch.md](tc_proof_sketch.md). It is a sketch and has not
-been formally checked.
+fb2d on an unbounded grid is Turing-complete.
+[turing-completeness.md](turing-completeness.md) proves it by compiling
+any reversible two-counter machine, a model known to be universal, into
+a fixed pattern of mirrors. The construction uses eight instructions
+and never writes a cell: each counter is the distance of a head from a
+wall, and each state of the machine is a place on the grid.
+`programs/tc-counter-machine.py` is the compiler, tested against a
+reference interpreter.
 
-Two caveats. A cell's payload is a number below 2,048, and arithmetic
-wraps around, so large numbers have to be spread across several cells.
-`programs/carry-demo.py` shows a carry that ripples along a row of
-cells. And any particular finite grid has finitely many states, so, as
-with any real computer, universality is a statement about the language
-on unbounded grids.
+Two things the proof does not need are worth knowing about anyway. A
+cell's payload is a number below 2,048, and arithmetic wraps around, so
+programs that compute with cell values have to spread large numbers
+across several cells; `programs/carry-demo.py` shows a carry that
+ripples along a row. And any particular finite grid has finitely many
+states, so, as with any real computer, universality is a statement
+about the language on unbounded grids.
 
 ## Writing programs
+
+**Start with the tutorial.** [tutorial-fb2d.md](tutorial-fb2d.md) walks
+through seven tiny programs in the GUI.
 
 **By hand.** The browser GUI (`python3 fb2d_server.py`) has an edit
 mode with an instruction picker, copy and paste of regions, notes on

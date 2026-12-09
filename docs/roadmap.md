@@ -78,6 +78,11 @@ by exactly the resource that metabolism produces. Reproduction and
 repair would then draw on one budget, and a starving agent could not
 reproduce.
 
+This goal is the reason the project's main line is the two-dimensional
+agent, even though a simpler one-dimensional language now exists. On a
+plane there is room to build a copy beside the parent. On a line a
+mutually repairing pair already occupies both directions.
+
 ## Better digestion
 
 The agent's only compression method is to notice runs of identical
@@ -147,9 +152,15 @@ Questions to ask at that point:
   in one step what the agent once computed for itself; it would be
   more honest to remove them again if the cost in lifetime can be
   recovered some other way.
-- **One dimension.** `fb1d.py` is a reversible, valid-everywhere
-  language on a line, with a working port of the agent. It is closer
-  to BFF and may be a better place to look for small self-maintainers.
-  See [fb1d-port-plan.md](fb1d-port-plan.md).
-- **A checked proof of universality** to replace the sketch in
-  [tc_proof_sketch.md](tc_proof_sketch.md).
+- **One dimension, for mechanisms.** `fb1d.py` is a reversible,
+  valid-everywhere language on a line, with a working port of the
+  agent. It is smaller and closer to BFF, and a good place to work out
+  mechanisms cheaply. It is not where replication will happen: on a
+  line a mutually repairing pair already faces both ways, and a third
+  copy has nowhere to be built. See the open question at the end of
+  [fb1d-port-plan.md](fb1d-port-plan.md).
+- **A machine-checked proof of universality.**
+  [turing-completeness.md](turing-completeness.md) now proves that fb2d
+  and fb1d are Turing-complete, with compilers tested against reference
+  interpreters. Formalizing the two short proofs in a proof assistant,
+  and finding a garbage-free construction for fb1d, remain to do.

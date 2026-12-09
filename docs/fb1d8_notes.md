@@ -1,11 +1,11 @@
 # fb1d8: a 1D reversible, valid-everywhere, Turing-complete BFF
 
-*Formerly called fb1d8.  This is the 8-bit didactic version; the 16-bit
+*Formerly called RBFF.  This is the 8-bit didactic version; the 16-bit
 Hamming version that will host the Wikivore is `fb1d.py` (see
 `docs/fb1d-port-plan.md`).*
 
-*2026-09-07.  Design from a ChatGPT conversation forwarded by a friend of
-Steve's; independently re-implemented and verified in `fb1d8.py`.*
+*2026-09-07.  Design by Aram Ebtekar, working with ChatGPT;
+independently re-implemented and verified in `fb1d8.py`.*
 
 This corrects the conclusion in `old-docs/fb1d-v0-notes.md`.  A 1D reversible BFF
 with all three properties exists, and it is small.
@@ -102,6 +102,11 @@ exactly as BFF's own bracket matching already is.
   triple-nested loops: outputs match plain Brainfuck and reverse.
 
 ## Turing completeness
+
+(For the 16-bit language fb1d there is now a full proof with a tested
+compiler, in [turing-completeness.md](turing-completeness.md) §3. What
+follows is the original claim for fb1d8, whose compiler was a scratch
+script and is not in the repository.)
 
 The `+ - < > [ ]` subset with an unbounded tape simulates Brainfuck by
 Bennett's method: each source loop decision records one history flag in

@@ -41,10 +41,16 @@ supplies for free (noise, food, waste removal).
   alone (no history needed). `step_back()` is purely deductive.
 - **Valid everywhere**: every 16-bit cell value selects an opcode or NOP.
   Every grid configuration is a valid program state, even with invalid parity.
-- **Turing-complete**: argued via counter machine simulation, given an
-  unlimited supply of zeros (a proof sketch, not a checked proof; see
-  `docs/tc_proof_sketch.md`). A fixed finite grid of 16-bit cells has a
-  finite state space; unbounded computation requires unbounded storage.
+- **Turing-complete** on an unbounded grid: proved in
+  `docs/turing-completeness.md` by compiling any reversible two-counter
+  machine (Morita 1996, cited) to a static pattern of eight instructions
+  (`/ \ & ( > < ] [`), counters being head distances from a `~` wall.
+  Compiler and tests: `programs/tc-counter-machine.py`. fb1d is proved
+  Turing-complete in the same document by compiling Brainfuck with a
+  history tape under `b` (`programs/tc-brainfuck-fb1d.py`). Neither
+  proof is formalized in a proof assistant. A fixed finite grid of
+  16-bit cells has a finite state space; unbounded computation requires
+  unbounded storage.
 
 ## Architecture
 
@@ -246,8 +252,21 @@ project. `docs/README.md` is the index of everything under `docs/`.
 
 Design notes and theory:
 
-- **`docs/tc_proof_sketch.md`** — Turing completeness proof sketch via
-  counter machine simulation using Fredkin dispatch blocks.
+- **`docs/turing-completeness.md`** — Human-readable proofs that fb2d
+  and fb1d are Turing-complete (2026-12). fb2d: reversible two-counter
+  machines as mirror circuits, no cell writes. fb1d: Brainfuck
+  `[S]` -> `?P!%}(}S'?P!)P&}`, at most two history cells per loop test.
+  Keep in step with `programs/tc-counter-machine.py` and
+  `programs/tc-brainfuck-fb1d.py`.
+- **`docs/tutorial-fb2d.md`**, **`docs/tutorial-fb1d.md`** — Beginner
+  tutorials for the two languages. The fb2d one uses
+  `programs/tutorial-N-*.fb2d`, built and checked by
+  `programs/tutorial-fb2d.py`; the fb1d one uses the "blank" tape of
+  `fb1d.html`, every example checked by `programs/tutorial-fb1d.py`.
+  If an instruction's semantics change, rerun both scripts.
+- **`docs/tc_proof_sketch.md`** — Superseded 2025-26 sketch (Fredkin
+  dispatch blocks, 8-bit cells). Kept for §15 on the blank-background
+  requirement.
 - **`docs/nested-loops-notes.md`** — How nested loops work with monotonic
   EX consumption ("burning zeroes").
 - **`docs/sams-ir-idea.text`** — Sam Eisenstat's instruction register idea
@@ -600,6 +619,14 @@ python3 ifbc.py --test-all
 
 # Reversible pool tests (waste cleanup + noise injection):
 python3 test_pools.py
+
+# Turing-completeness constructions, each against a reference interpreter:
+python3 programs/tc-counter-machine.py     # RCM(2) -> fb2d, ~10 s (--quick, --show NAME, --save)
+python3 programs/tc-brainfuck-fb1d.py      # Brainfuck -> fb1d, ~3 s
+
+# Tutorial examples (docs/tutorial-fb2d.md, docs/tutorial-fb1d.md):
+python3 programs/tutorial-fb2d.py          # builds programs/tutorial-*.fb2d and checks them
+python3 programs/tutorial-fb1d.py
 
 # Carry arithmetic demo (10 tests including multi-byte carry):
 python3 programs/carry-demo.py
@@ -991,3 +1018,19 @@ range check using existing ops. For now, hardcode sweep ranges.
   are a resource for the repair program (`I`, `V`, `j`), not for the
   physics of fetch. Rotation operands (`R`, `L`, `Y`) keep the decoded
   read. Regression tests: `test_instruction_fetch.py`.
+- **Why fb2d stays the main line (2026-12)**: 2D was adopted because it
+  seemed the only way to branch reversibly without a history. That was
+  wrong: Aram Ebtekar, with ChatGPT, found the symmetric-bracket 1D
+  design (fb1d8, then fb1d). Steve keeps fb2d as the main line anyway
+  because it leaves room for replication: on a line a mutually
+  repairing pair faces both directions and a third copy has no obvious
+  place to be built (see "Open question" at the end of
+  `docs/fb1d-port-plan.md`). Also, soups of random programs in the
+  reversible 1D language produced no replicators (no record of those
+  runs is in this repository). fb1d is for working out mechanisms.
+- **Turing-completeness proofs (2026-12)**: the old sketch is replaced
+  by `docs/turing-completeness.md`. The fb2d proof deliberately uses
+  head positions, not cell values, as counters, so 16-bit cells and
+  `P` wrap-around are irrelevant to it. It needs empty counter rows
+  (the blank-background requirement) and a torus wider than the largest
+  counter value.

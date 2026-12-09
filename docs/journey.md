@@ -260,14 +260,33 @@ agent's repair program alone.
 ## One Dimension After All
 
 An early attempt at a one-dimensional reversible language had been
-abandoned with an argument that it could not work. The argument was
-wrong. A design with symmetric bracket conditions, in which the test
-that skips a loop is the same as the test that repeats it, is
-reversible with no history at all (`fb1d8.py`, an 8-bit teaching
-version). `fb1d.py` extends it with 16-bit Hamming cells and an
-interoceptor, and the agent has been ported in stages: one immune
-gadget, a mutually correcting pair, then metabolism and hunger
-(`programs/fb1d-agent-m4.py`).
+abandoned with an argument that it could not work, and the move to two
+dimensions rested on that argument. The argument was wrong, and it was
+Aram Ebtekar, working with ChatGPT, who showed it. A design with
+symmetric bracket conditions, in which the test that skips a loop is
+the same as the test that repeats it, is reversible with no history at
+all (`fb1d8.py`, an 8-bit teaching version). `fb1d.py` extends it with
+16-bit Hamming cells and an interoceptor, and the agent has been ported
+in stages: one immune gadget, a mutually correcting pair, then
+metabolism and hunger (`programs/fb1d-agent-m4.py`).
+
+The port also showed what one dimension cannot give. A pair of copies
+on a line faces outward in the only two directions there are, so there
+is nowhere to put a third. Soups of random programs in the reversible
+1D language did not produce replicators either. The two-dimensional
+agent therefore remains the main line, as the one with a route to
+reproduction.
+
+## Universality, Proved
+
+The claim that the languages are Turing-complete had rested on a sketch
+written for a much earlier version. It now has proofs short enough to
+read, each backed by a compiler tested against a reference interpreter
+([turing-completeness.md](turing-completeness.md)). For fb2d the
+construction needs only mirrors, two conditional mirrors and four head
+moves, and writes nothing. For fb1d it is a translation of Brainfuck
+that pays one or two zeros for every decision the original program
+forgets.
 
 ## Where It Stands
 

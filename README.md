@@ -172,6 +172,11 @@ python3 fb2d.py
 and then `load agent-v1-narrow-w46`, `run 1000`, `back 1000`, `show`,
 `help`.
 
+**New to the language?** [`docs/tutorial-fb2d.md`](docs/tutorial-fb2d.md)
+teaches fb2d in seven tiny programs you step through in the same GUI,
+and [`docs/tutorial-fb1d.md`](docs/tutorial-fb1d.md) does the same for
+the one-dimensional language.
+
 ## What is real and what is a cheat
 
 In the spirit of thermodynamic honesty, here is what the current agent
@@ -233,16 +238,20 @@ et al., ["Computational Life"](https://arxiv.org/abs/2406.19108)
 (2024). The name is the joke: fb is "fuckbrain", Brainfuck made
 reversible.
 
-The two projects ask complementary questions. In "Computational Life",
-self-replicators emerge spontaneously from random programs, on a
-substrate where copying is an overwrite and costs nothing. Here, a
-designed agent maintains itself on a substrate where overwriting is
-impossible and every copy or correction must be paid for. The Wikivore
-does not replicate and did not emerge. Whether spontaneous emergence
-and thermodynamic constraint can be had together is an open question,
-and a hard one, because an emerging replicator on a reversible
-substrate must solve the fuel problem as well as the copying problem.
-Some notes on the paper are in
+In "Computational Life", self-replicators emerge spontaneously from a
+soup of random programs. That result did not carry over when we tried
+it on a reversible substrate: soups of random programs in the reversible
+one-dimensional language produced no replicators. A plausible reason is
+that copying is no longer free. In BFF a copy overwrites its
+destination. In a reversible language a copy is an XOR, which copies
+only into cells that are already zero, so a would-be replicator has to
+solve a fuel problem as well as a copying problem.
+
+The Wikivore comes at the question from the other end: a designed agent
+that maintains itself on a substrate where every copy and every
+correction must be paid for. It does not replicate and did not emerge.
+Whether spontaneous emergence and thermodynamic constraint can be had
+together is open. Some notes on the paper are in
 [`docs/computational-life-notes.md`](docs/computational-life-notes.md).
 
 ## Documentation
@@ -251,7 +260,10 @@ Some notes on the paper are in
 |----------|----------------|
 | [`docs/philosophy.md`](docs/philosophy.md) | The motivation at length: agency, entropy, Deacon, algorithmic thermodynamics, open questions |
 | [`docs/agent.md`](docs/agent.md) | How the fb2d agent works: anatomy, immune system, metabolism, hunger, noise, lifetime |
+| [`docs/tutorial-fb2d.md`](docs/tutorial-fb2d.md) | A hands-on introduction to fb2d in seven small steps, in the browser |
+| [`docs/tutorial-fb1d.md`](docs/tutorial-fb1d.md) | The same for the one-dimensional language fb1d |
 | [`docs/fb2d.md`](docs/fb2d.md) | The language: design constraints, cells, heads, mirrors, what reversibility demands |
+| [`docs/turing-completeness.md`](docs/turing-completeness.md) | Proofs that fb2d and fb1d are Turing-complete, with tested compilers |
 | [`docs/isa.md`](docs/isa.md) | Full instruction set reference (62 opcodes) |
 | [`docs/gui.md`](docs/gui.md) | Using the browser GUI and the command-line REPL |
 | [`docs/roadmap.md`](docs/roadmap.md) | Future goals and open problems |
@@ -278,12 +290,23 @@ old-files/, old-programs/   Earlier versions, kept for reference
 CLAUDE.md               Detailed working notes for AI coding assistants
 ```
 
-**A one-dimensional sibling.** fb2d went to two dimensions because
-reversible branching and looping seemed to need it. That turned out to
-be wrong: `fb1d.py` is a reversible, valid-everywhere language on a
-one-dimensional tape, much closer to BFF, and the agent has been ported
-to it (`programs/fb1d-agent-m4.py`, and `fb1d.html` in a browser, with
-no server). See [`docs/fb1d-port-plan.md`](docs/fb1d-port-plan.md).
+**Why two dimensions.** fb2d went to two dimensions because a plane
+seemed, to its authors, the only way to branch and loop reversibly
+without keeping a history. That was wrong. Aram Ebtekar, working with
+ChatGPT, found a one-dimensional design in which a pair of brackets
+tests the same cell at both ends, and that is enough. `fb1d.py` is the
+result: a reversible, valid-everywhere language on a tape, much closer
+to BFF, to which the agent has been ported
+(`programs/fb1d-agent-m4.py`, and `fb1d.html` in a browser, with no
+server).
+
+The project's main line stays two-dimensional for a different reason:
+room. On a line an agent can face only two ways, and a pair of mutually
+repairing copies uses both. A third copy, an offspring, has no obvious
+place to go. On a plane a copy can be built alongside. Since replication is the
+next large goal, the plane is where the work continues. See the open
+question at the end of
+[`docs/fb1d-port-plan.md`](docs/fb1d-port-plan.md).
 
 ## Tests
 
@@ -321,11 +344,22 @@ python3 -m unittest test_instruction_fetch
 python3 ifbc.py --test-all
 ```
 
+```bash
+python3 programs/tc-counter-machine.py
+```
+
+```bash
+python3 programs/tutorial-fb2d.py
+```
+
 The first builds the narrow agent and checks that it cycles and that
 10,000 steps forward and back restore the starting state. The second
 builds the wide agent. The next two test the metabolism and the immune
 system separately. `test_reversibility.py` runs every grid-writing
-instruction forward and back under every way the heads can overlap. Lifetime measurements are slower; see
+instruction forward and back under every way the heads can overlap.
+`tc-counter-machine.py` checks the Turing-completeness construction
+against a reference interpreter, and `tutorial-fb2d.py` checks every
+claim the tutorial makes. Lifetime measurements are slower; see
 `python3 programs/compare-agents-mttf.py --help`.
 
 ## Status and acknowledgements

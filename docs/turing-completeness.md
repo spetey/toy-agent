@@ -214,7 +214,7 @@ on state $j$'s `[op]` cell, travelling East.
 What goes in the cells depends on the quadruples that leave the state
 (by determinism: none, one shift, or one or two tests on a single
 counter $i$) and on those that enter it (by reversibility: none, one, or
-a $Z$/$P$ pair on a single counter). Write $t_i$ for the test
+a $Z$ / $P$ pair on a single counter). Write $t_i$ for the test
 instruction of counter $i$: `&` for counter 1, `(` for counter 2.
 
 | Quadruples leaving the state | `[op]` | `[op2]` |
@@ -228,7 +228,7 @@ instruction of counter $i$: `&` for counter 1, `(` for counter 2.
 | Quadruples entering the state | `[merge]` |
 |---|---|
 | none or one | empty |
-| a $Z$/$P$ pair on counter $i$ | $t_i$ |
+| a $Z$ / $P$ pair on counter $i$ | $t_i$ |
 
 A state has two exits. The **east exit** is straight on, out of the right
 end of the three cells. The **south exit** is downward from `[op]`,
@@ -399,7 +399,7 @@ arrives at the right port of the next state $q'$.
 
 - *$q'$ is entered by at most one quadruple.* `[merge]` is empty and the
   wire used the west port, so the IP passes East onto `[op]`.
-- *$q'$ is entered by a $Z$/$P$ pair on counter $i$.* `[merge]` holds
+- *$q'$ is entered by a $Z$ / $P$ pair on counter $i$.* `[merge]` holds
   $t_i$. Tests do not change counters, so counter $i$ is still zero if
   the IP came by the $Z$ wire and still positive if it came by the $P$
   wire. The $Z$ wire uses the north port: the IP arrives facing South,
@@ -475,6 +475,12 @@ To watch one: `python3 programs/tc-counter-machine.py --save`, then in
 the GUI load `tc-rcm-double` (counter 1 starts at 5) or `tc-rcm-halve`
 (starts at 9). The IP circulates through the mirrors while CL and EX
 slide along the two rows at the bottom.
+
+![The doubling machine in the GUI](img/tc-rcm-double.png)
+
+*The doubling machine, 30 steps in. The IP (red) is climbing an east
+column. CL (purple) is five cells from its wall: counter 1 is 5. EX
+(gold) is on its wall: counter 2 is 0.*
 
 ## 3. fb1d
 

@@ -32,7 +32,11 @@ For the immune system alone, without metabolism, load
 **immunity-gadgets-v8-correction-mask-w88** and click **Waste** in
 place of **Food**.
 
-To see ordinary programs, load **factorial** or **fibonacci**.
+To see ordinary programs, load **factorial** or **fibonacci**. To learn
+the language from scratch, load the six **tutorial-** files in order
+and follow [tutorial-fb2d.md](tutorial-fb2d.md). The two **tc-rcm-**
+files are counter machines compiled to mirrors, from
+[turing-completeness.md](turing-completeness.md).
 
 ### What the colors mean
 
@@ -115,4 +119,6 @@ test scripts under `programs/`.
 
 `fb1d.html` and `fb1d8.html` are single files with their own
 interpreters. Open them directly in a browser; no server is needed.
-`fb1d.html` includes the 1D agent as its "agent" example.
+`fb1d.html` includes the 1D agent as its "agent" example, and
+[tutorial-fb1d.md](tutorial-fb1d.md) is a guided introduction that uses
+its "blank" tape.

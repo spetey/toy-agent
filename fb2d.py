@@ -2,14 +2,16 @@
 """
 F***brain 2D Grid Simulator v1
 Authored or modified by Claude
-Version: 2026-03-30 v1.15 — Syndrome inspect op (I) for pre-syndrome filter
+Version: 2026-12-09 v1.17 — REPL help text brought up to date (no change in behaviour)
+                            v1.17: raw opcode fetch, no inline Hamming correction
+                            v1.15: syndrome inspect op (I) for pre-syndrome filter
                             v1.12: IX vertical momentum ops (C/D/O) for ping-pong scan
                             v1.11: head-overlap NOP guards for true reversibility
                             v1.10: IX momentum ops (A/B/U)
                             v1.9: IX interoceptor for cross-gadget correction
                             v1.8: [CL]++ and [CL]-- opcodes (: and ;)
                             v1.7: R/L rotate-by-[CL], Y fused rotate-XOR
-                            v1.6: bit-level ops (x=XOR, r/l rotate, f bit-Fredkin, z bit-EX-swap)
+                            v1.6: bit-level ops (x=XOR, r/l rotate, f bit-Fredkin, z bit-0 swap of [H0],[H1])
 
 A 2D reversible programming model where the instruction pointer moves
 on a toroidal grid and bounces off mirrors for control flow.
@@ -92,7 +94,7 @@ OPCODES = {
     '}':  31,  # EX South (row+1)
     '{':  32,  # EX North (row-1)
     # EX-conditional mirrors and CL/EX swap
-    'K':  33,  # swap(CL_register, GP_register)
+    'K':  33,  # swap(CL_register, EX_register)
     '(':  34,  # \ reflect if grid[EX] ≠ 0, else pass through
     ')':  35,  # \ reflect if grid[EX] = 0, else pass through
     '#':  36,  # / reflect if grid[EX] = 0, else pass through
@@ -101,8 +103,8 @@ OPCODES = {
     'Z':  38,  # swap([H0], [EX])  (byte-level EX swap)
     # ── Bit-level operations (v1.6) ──
     'x':  39,  # [H0] ^= [H1]  (XOR-accumulate, self-inverse)
-    'r':  40,  # [H0] rotate right 1 bit  (bit0→bit7, inverse: l)
-    'l':  41,  # [H0] rotate left 1 bit   (bit7→bit0, inverse: r)
+    'r':  40,  # [H0] rotate right 1 bit  (bit0→bit15, inverse: l)
+    'l':  41,  # [H0] rotate left 1 bit   (bit15→bit0, inverse: r)
     'f':  42,  # if [CL]&1: swap([H0], [H1])  (bit-0 Fredkin, self-inverse)
     'z':  43,  # swap(bit0 of [H0], bit0 of [H1])  (bit-level swap, self-inverse)
     'R':  44,  # [H0] rotate right by ([CL] & 15) bits  (inverse: L)
@@ -645,7 +647,7 @@ class FB2DSimulator:
             self.ex = self._move_head(self.ex, DIR_N)
 
         # ── EX-conditional mirrors and CL/EX swap ──
-        elif opcode == 33:   # K swap(CL_register, GP_register)
+        elif opcode == 33:   # K swap(CL_register, EX_register)
             self.cl, self.ex = self.ex, self.cl
 
         elif opcode == 34:   # ( \ reflect if payload(EX) ≠ 0
@@ -1787,31 +1789,43 @@ ISA ({opcount} opcodes + NOP):
     { (32)  North    } (31)  South    ] (29)  East    [ (30)  West
   IX movement (interoceptor):
     H (49)  North    h (50)  South    a (51)  East    d (52)  West
-  Byte-level data:
+  Cell arithmetic and swaps (payload arithmetic is mod 2048):
     + (15)  [H0]++                     - (16)  [H0]--
-    . (17)  [H0] += [H1]              , (18)  [H0] -= [H1]
+    . (17)  [H0] += [H1]               , (18)  [H0] -= [H1]
     X (19)  swap([H0], [H1])           F (20)  if [CL]!=0: swap([H0],[H1])
-  Bit-level data (v1.6):
+    G (21)  swap(H1_register, [H0])    T (22)  swap([CL], [H0])
+    : (47)  [CL]++                     ; (48)  [CL]--
+  Bit-level data (raw 16 bits):
     x (39)  [H0] ^= [H1]  (XOR, self-inverse)
-    r (40)  [H0] rotate right 1 bit   l (41)  [H0] rotate left 1 bit
+    r (40)  [H0] rotate right 1 bit    l (41)  [H0] rotate left 1 bit
     f (42)  if [CL]&1: swap([H0],[H1]) (bit-0 Fredkin)
-    z (43)  swap(bit0 [H0], bit0 [EX]) (bit-level EX swap)
-  CL data:
-    G (21)  swap(H1_reg, [H0])         T (22)  swap([CL], [H0])
-  EX data (breadcrumbs):
-    P (27)  [EX]++  (leave breadcrumb)
-    Q (28)  [EX]--  (erase breadcrumb)
+    z (43)  swap(bit0 of [H0], bit0 of [H1])
+    R (44)  [H0] rotate right by n     L (45)  [H0] rotate left by n
+    Y (46)  [H0] ^= ror([H1], n)       (self-inverse)
+            n = Hamming-decoded payload of [CL], & 15
+  EX data (breadcrumbs, garbage):
+    P (27)  [EX]++  (leave breadcrumb) Q (28)  [EX]--  (erase breadcrumb)
+    Z (38)  swap([H0], [EX])  (zero a variable into the EX trail)
   EX-conditional mirrors:
     ( (34)  \\ if [EX]!=0               ) (35)  \\ if [EX]=0
     $ (37)  /  if [EX]!=0               # (36)  /  if [EX]=0
   CL/EX swap:
-    K (33)  swap(CL_register, GP_register)
-  Data/EX swap:
-    Z (38)  swap([H0], [EX])  (byte-level, zero a variable)
-  IX data (interoceptor, v1.9):
-    m (53)  [H0] ^= [IX]  (raw XOR, self-inv) M (54)  [H0] -= [IX]  (Δp payload sub)
-    j (55)  [IX] ^= [H0]  (write-back, raw 16-bit, self-inverse)
-    V (56)  swap([CL], [IX])  (test bridge, self-inverse)
+    K (33)  swap(CL_register, EX_register)
+  IX data (interoceptor; all self-inverse):
+    m (53)  [H0] ^= [IX]                      (raw XOR: copy in / uncompute)
+    I (54)  [H0] ^= syndrome_5bit([IX])       (syndrome inspect)
+    V (56)  [H0] ^= 1 << syndrome_4bit([IX])  (correction mask)
+    j (55)  [IX] ^= [H0]                      (write back)
+  IX scanning:
+    A (57)  advance IX along ix_dir    B (58)  retreat IX along ix_dir
+    U (59)  flip ix_dir (E<->W)
+    C (60)  advance IX along ix_vdir   D (61)  retreat IX along ix_vdir
+    O (62)  flip ix_vdir (N<->S)
+  Guards (the instruction does nothing):
+    a grid write aimed at the cell the IP is on;  x . , Y  when H0 = H1;
+    m I V j  when H0 = IX;  F f  when CL = H0 or H1;  R L Y  when H0 = CL;
+    G  when [H0] >= grid size
+  Exact semantics: docs/isa.md
   Notation: H0 = head position, [H0] = value at that position
 
   / reflect: E<->N  S<->W     \\ reflect: E<->S  N<->W

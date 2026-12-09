@@ -1,6 +1,14 @@
 # F***brain 2D: Turing Completeness and Universality
 ## Authored or modified by Claude — 2025-02-01, updated 2026-02-19
 
+> **Superseded (2026-12-09).** The proof now lives in
+> [turing-completeness.md](turing-completeness.md), which is shorter, is
+> written for the current instruction set, and comes with a tested
+> compiler. The sketch below was written for a much earlier version of
+> the language (8-bit cells, different instructions) and was never
+> verified. It is kept for the record, and because §15 on the need for a
+> blank background is still the fullest discussion of that point.
+
 ---
 
 ## 1. Overview
