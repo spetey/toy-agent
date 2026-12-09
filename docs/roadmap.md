@@ -80,8 +80,27 @@ reproduce.
 
 This goal is the reason the project's main line is the two-dimensional
 agent, even though a simpler one-dimensional language now exists. On a
-plane there is room to build a copy beside the parent. On a line a
-mutually repairing pair already occupies both directions.
+plane there is room to build a copy beside the parent, and lanes of
+no-ops can route an instruction pointer around garbage. On a line a
+child can only be built at an end, and the parent cannot move past its
+own garbage trail.
+
+Two obstacles are already known:
+
+- **There is a fixed number of instruction pointers.** No instruction
+  creates one, and a copy without one is dead code. Reproduction
+  therefore means recruiting an idle pointer that the world supplies,
+  for example one bouncing in a small "cage" that the parent builds its
+  copy around and then opens.
+- **Head capture.** No instruction lets code find its own heads
+  relative to the instruction pointer, so a fresh copy cannot set
+  itself up for a pointer that wanders in. Roads that keep a head in
+  step with the pointer, together with instructions that load a head's
+  position from a cell (as `G` does for H1), would close this. It is
+  the first thing to design.
+
+Both are discussed in [fb1d-port-plan.md](fb1d-port-plan.md),
+"Decision (2026-10-16)".
 
 ## Better digestion
 
@@ -93,7 +112,8 @@ of the data.
 
 Intermediate steps:
 
-- runs of any length, not a fixed bite size;
+- runs of any length, not a fixed bite size (done in the 1D agent,
+  `programs/fb1d-agent-m4b.py`; to be carried back to 2D);
 - repeated patterns longer than one cell;
 - food with noise in it, where the agent must decide what is worth
   eating;
@@ -119,6 +139,14 @@ Questions to ask at that point:
   agent's size (a few hundred instructions per copy) is far above what
   could plausibly form by chance, so the route probably runs through
   much smaller self-maintainers, possibly on a simpler language.
+- **The reversible soup.** The direct test is the experiment of
+  "Computational Life" on the reversible 1D language. An analysis
+  ([fb1d-soup-feasibility.md](fb1d-soup-feasibility.md)) shows that the
+  original result cannot recur as it stands: a copy can only go into
+  zeros, and in a fully reversible soup the replicators can never
+  outnumber the zeros it began with. The experiment to run is random
+  programs plus a zero reservoir, watching for a replicator phase that
+  lasts while the reservoir does. It has not been run yet.
 
 ## Theory and measurement
 
@@ -155,10 +183,10 @@ Questions to ask at that point:
 - **One dimension, for mechanisms.** `fb1d.py` is a reversible,
   valid-everywhere language on a line, with a working port of the
   agent. It is smaller and closer to BFF, and a good place to work out
-  mechanisms cheaply. It is not where replication will happen: on a
-  line a mutually repairing pair already faces both ways, and a third
-  copy has nowhere to be built. See the open question at the end of
-  [fb1d-port-plan.md](fb1d-port-plan.md).
+  mechanisms cheaply: eating runs of any length and a world that
+  supplies food reversibly, with no cheat, were both worked out there
+  first. It is not where replication will happen, for the reasons given
+  under "Replication" above.
 - **A machine-checked proof of universality.**
   [turing-completeness.md](turing-completeness.md) now proves that fb2d
   and fb1d are Turing-complete, with compilers tested against reference

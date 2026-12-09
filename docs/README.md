@@ -46,7 +46,8 @@ at the time and some describe versions that have since been replaced.
 | [tutorial-fb1d.md](tutorial-fb1d.md) | Learning fb1d by doing: eight small examples to type into `fb1d.html` |
 | [fb1d8_notes.md](fb1d8_notes.md) | fb1d8: a small 8-bit reversible, valid-everywhere language on a tape, and why it works |
 | [fb1d-port-plan.md](fb1d-port-plan.md) | Porting the agent to one dimension: the 16-bit language, layout, milestones, open questions |
-| [fb1d-m4-metabolism-design.md](fb1d-m4-metabolism-design.md) | Metabolism and hunger in the 1D agent |
+| [fb1d-m4-metabolism-design.md](fb1d-m4-metabolism-design.md) | Metabolism and hunger in the 1D agent, and eating runs of any length |
+| [fb1d-soup-feasibility.md](fb1d-soup-feasibility.md) | Would the "Computational Life" soup produce replicators in a reversible language? An information argument, a reversible soup protocol, and the experiment to run (not yet run) |
 
 ## Older material
 

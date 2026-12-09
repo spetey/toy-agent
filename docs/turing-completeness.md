@@ -533,7 +533,10 @@ which is what makes a jump undoable (see `fb1d8_notes.md`).
 
 (The fourth pair, `[ ]`, is not needed.) The other instructions used are
 `+ -` (add or subtract one under `a`), `< >` (move `a`), `P` (add one
-under `b`) and `}` (move `b` right).
+under `b`) and `}` (move `b` right). Since fb1d v0.7 each instruction
+pointer also carries a direction flag for `b`, which the instruction
+`U` reverses; the flag starts at "right", the compiled programs never
+contain `U`, and so `}` means "right" throughout.
 
 ### 3.4 The translation
 

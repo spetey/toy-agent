@@ -268,14 +268,35 @@ the same as the test that repeats it, is reversible with no history at
 all (`fb1d8.py`, an 8-bit teaching version). `fb1d.py` extends it with
 16-bit Hamming cells and an interoceptor, and the agent has been ported
 in stages: one immune gadget, a mutually correcting pair, then
-metabolism and hunger (`programs/fb1d-agent-m4.py`).
+metabolism and hunger (`programs/fb1d-agent-m4.py`). Two further steps
+took the 1D agent past the 2D one. The two copies were turned to face
+outward on a tape that grows with food at both ends, as a fixed
+function of the address, so the growth can be undone and the free-food
+cheat is gone (`programs/fb1d-agent-m4c.py`). Then the agent learned to
+eat runs of any length from four cells up, checking for food before
+every step of its outer head instead of on a hunger timer
+(`programs/fb1d-agent-m4b.py`).
 
-The port also showed what one dimension cannot give. A pair of copies
-on a line faces outward in the only two directions there are, so there
-is nowhere to put a third. Soups of random programs in the reversible
-1D language did not produce replicators either. The two-dimensional
-agent therefore remains the main line, as the one with a route to
-reproduction.
+The port also showed what one dimension cannot give. Three ways of
+getting a moving or reproducing agent on a line were worked through and
+closed. An instruction pointer cannot cross its own garbage trail,
+because some trail cells decode as instructions (about one in twenty
+in a measured run). A
+copy must be XORed into zeros, and the only zeros an agent has lie
+beyond that trail. And a child can only be placed at an end of the
+line, which boxes in its parent. The two-dimensional agent therefore
+remains the main line, as the one with a route to reproduction.
+
+A second question was whether the spontaneous replicators of
+"Computational Life" would appear in a soup of random programs in the
+reversible 1D language. The answer worked out on paper is that they
+cannot in the paper's form: an XOR copy written over a random neighbour
+scrambles it, so replicators can spread only into zeros, and a
+reversible soup can hold no more replicators than it started with
+zeros. The experiment worth running starts from random programs plus a
+zero reservoir. It is scoped in
+[fb1d-soup-feasibility.md](fb1d-soup-feasibility.md) and has not been
+run.
 
 ## Universality, Proved
 

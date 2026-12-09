@@ -1113,12 +1113,16 @@ range check using existing ops. For now, hardcode sweep ranges.
   seemed the only way to branch reversibly without a history. That was
   wrong: Aram Ebtekar, with ChatGPT, found the symmetric-bracket 1D
   design (fb1d8, then fb1d). Steve keeps fb2d as the main line anyway
-  because it leaves room for replication: on a line a mutually
-  repairing pair faces both directions and a third copy has no obvious
-  place to be built (see "Open question" at the end of
-  `docs/fb1d-port-plan.md`). Also, soups of random programs in the
-  reversible 1D language produced no replicators (no record of those
-  runs is in this repository). fb1d is for working out mechanisms.
+  because it leaves room for replication (port plan, "Decision
+  (2026-10-16)"): on a line a child can only be placed at an end, so a
+  1D family is a queue and not a population; a 1D IP cannot cross its
+  own garbage trail; fb2d has NOP lanes and room beside the parent. The
+  fb2d gates are the fixed number of IPs and head capture. The
+  "Computational Life" soup on fb1d has been analysed but NOT run
+  (`docs/fb1d-soup-feasibility.md`): XOR copy needs zeros, and a
+  bijective epoch bounds the replicator fraction by the zero fraction.
+  Do not write that soups "produced no replicators"; that is a
+  prediction. fb1d is for working out mechanisms.
 - **Turing-completeness proofs (2026-12)**: the old sketch is replaced
   by `docs/turing-completeness.md`. The fb2d proof deliberately uses
   head positions, not cell values, as counters, so 16-bit cells and

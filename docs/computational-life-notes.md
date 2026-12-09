@@ -20,6 +20,7 @@ Alexander Mordvintsev, Eyvind Niklasson, Ettore Randazzo, Luca Versari
 | `]` | if tape[head0]!=0: jump to matching `[` |
 
 **Key differences from standard BF:**
+
 - Unified code/data tape (von Neumann architecture)
 - Second head (head1) with `{`/`}`
 - Copy ops replace I/O (`.`/`,` = inter-head copy, NOT console)
@@ -84,3 +85,11 @@ replicators. This means:
   take over 22% of the time in just 128 epochs
 - 1D might help: shorter instruction encoding = shorter gadgets =
   closer to the spontaneous emergence threshold
+
+## The same experiment on a reversible language
+
+Worked out later for the 1D language fb1d, in
+[fb1d-soup-feasibility.md](fb1d-soup-feasibility.md). In short: a
+reversible copy is an XOR, so a replicator can spread only into zeros,
+and in a fully reversible soup the replicators can never outnumber the
+zeros the soup began with. No soup has been run yet.

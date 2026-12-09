@@ -17,8 +17,9 @@ order.
 Open the file `fb1d.html` in a browser. No server or installation is
 needed.
 
-Choose **blank** in the **example** list. Below the tape you get a box
-for your program and two fields that matter here:
+Choose **blank** in the **example** list. Scroll down past the tape to
+the panel **Your program (blank tape)**. It has a box for your program
+and two fields that matter here:
 
 | Field | Example | Meaning |
 |---|---|---|
@@ -28,8 +29,9 @@ for your program and two fields that matter here:
 
 Press **build a fresh tape from these fields** after changing them. Then
 **step ▶** runs one instruction, **◀ back** undoes one, and **run to p =**
-runs to the end of your code. The status line shows the step count and
-where everything is.
+runs to the end of your code. (Leave the **by** list next to those
+buttons on "step"; "visit" and "pass" are for the agent examples.) The
+status line shows the step count and where everything is.
 
 The tape is a row of numbered cells. Your code sits in the first few.
 The **IP** (instruction pointer, the red box) marks the cell about to be
@@ -252,14 +254,16 @@ Either way the program runs, forward and backward. Every pattern of bits
 on the tape is a legal state. Five of each cell's sixteen bits are
 parity checks that let a *program* find and fix a single flipped bit;
 that is what the **immunity** example does to a neighbouring block of
-code, and the **dual** and **agent** examples are two such programs
-repairing each other.
+code, and the **dual**, **agent**, **outward** and **anylength**
+examples are two such programs repairing each other.
 
 ## Where to go next
 
 - **The other examples** in the same page: `copy`, `counter` (a binary
   counter in 15 instructions that leaves no history), `fib`, `immunity`,
-  `dual`, `agent`.
+  `dual`, `agent`, `outward`, `anylength`. The last is the current 1D
+  agent: two programs that repair each other and eat runs of identical
+  cells on a tape that grows at both ends.
 - **`fb1d8.html`**, the 8-bit teaching version with only `[ ]`, has
   worked examples with a hover inspector: Fibonacci, factorial.
 - **Why the brackets are reversible**, at more length:
@@ -270,8 +274,8 @@ repairing each other.
   (`m I V j`) read and repair a distant cell. They are how the 1D agent
   works; see [fb1d-port-plan.md](fb1d-port-plan.md).
 - **Why the project's main line is nonetheless two-dimensional:** on a
-  line an agent has only two directions to face, which leaves no room
-  for offspring. [roadmap.md](roadmap.md) says more.
+  line a child can only be built at an end, which boxes in its parent.
+  [roadmap.md](roadmap.md) says more.
 
 ## The instructions used here
 
@@ -288,5 +292,8 @@ repairing each other.
 | `(` `)` | jump to partner if cell under `b` ≠ 0 | themselves |
 | `%` `&` | jump to partner if cell under `b` = 0 | themselves |
 
-That is 18 of fb1d's 24 instructions. The other six belong to the
-interoceptor.
+That is 18 of fb1d's 25 instructions. Six of the others belong to the
+interoceptor. The last, `U`, reverses the direction in which `}` and
+`{` move `b` (so `}` means "left" until the next `U`); the agent uses
+that setting so that two identical programs can face opposite ways.
+Nothing in this tutorial uses it.

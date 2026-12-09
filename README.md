@@ -239,13 +239,24 @@ et al., ["Computational Life"](https://arxiv.org/abs/2406.19108)
 reversible.
 
 In "Computational Life", self-replicators emerge spontaneously from a
-soup of random programs. That result did not carry over when we tried
-it on a reversible substrate: soups of random programs in the reversible
-one-dimensional language produced no replicators. A plausible reason is
-that copying is no longer free. In BFF a copy overwrites its
-destination. In a reversible language a copy is an XOR, which copies
-only into cells that are already zero, so a would-be replicator has to
-solve a fuel problem as well as a copying problem.
+soup of random programs and take over the soup. That result cannot
+carry over unchanged to a reversible language, and the reason is an
+argument, not a failed run. In BFF a copy overwrites its destination.
+In a reversible language a copy is an XOR, which reproduces the source
+only in cells that are already zero; written over a random neighbour it
+scrambles the neighbour and copies nothing. So the only replication
+reaction is "replicator + zeros → two replicators", and the same
+instructions run against an identical copy turn it back into zeros. If
+the soup's pairing and noise are made reversible too, each epoch is a
+one-to-one map on the whole soup, and the share of the soup that can
+ever become replicators is bounded by the share that started as zeros.
+Zeros are the food. In the original paper they were a poison.
+
+The interesting experiment is therefore a soup of random programs plus
+a reservoir of zeros: does a replicator phase appear while the
+reservoir is used up, and how large does it get? It has been scoped but
+not yet run; see
+[`docs/fb1d-soup-feasibility.md`](docs/fb1d-soup-feasibility.md).
 
 The Wikivore comes at the question from the other end: a designed agent
 that maintains itself on a substrate where every copy and every
@@ -297,16 +308,24 @@ ChatGPT, found a one-dimensional design in which a pair of brackets
 tests the same cell at both ends, and that is enough. `fb1d.py` is the
 result: a reversible, valid-everywhere language on a tape, much closer
 to BFF, to which the agent has been ported
-(`programs/fb1d-agent-m4.py`, and `fb1d.html` in a browser, with no
-server).
+(`programs/fb1d-agent-m4b.py`, and `fb1d.html` in a browser, with no
+server). The 1D agent is in two respects ahead of the 2D one: it eats
+runs of any length from four cells up, and its food arrives on a tape
+that grows at both ends in a way that can be undone, which replaces the
+irreversible free-food refill.
 
 The project's main line stays two-dimensional for a different reason:
-room. On a line an agent can face only two ways, and a pair of mutually
-repairing copies uses both. A third copy, an offspring, has no obvious
-place to go. On a plane a copy can be built alongside. Since replication is the
-next large goal, the plane is where the work continues. See the open
-question at the end of
-[`docs/fb1d-port-plan.md`](docs/fb1d-port-plan.md).
+room. On a line the two mutually repairing copies face outward, one
+toward each end. A child could only be built at an end, which boxes its
+parent in, so a 1D family would be a queue fed from its two ends and
+not a population in which variants are tried side by side. A 1D agent
+cannot move either: its instruction pointer would have to cross its own
+trail of garbage, and some garbage cells decode as instructions. On a
+plane there are lanes around the garbage and room beside the parent.
+Since replication is the next large goal, the plane is where the work
+continues. The reasoning is in
+[`docs/fb1d-port-plan.md`](docs/fb1d-port-plan.md) ("Decision
+(2026-10-16)").
 
 ## Tests
 
