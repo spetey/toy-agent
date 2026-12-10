@@ -178,8 +178,11 @@ Things to watch for:
   instruction pointer drops into its metabolism rows. On its bottom
   row, orange food turns into blue zeros, and zeros it has spent turn
   grey.
-- The **Events** list records every flip, repair and meal. Press `.`
-  to run to the next one.
+- The **Events** list records every flip, repair and meal. Its
+  **next** button (or the `.` key) runs to the next one.
+- The **Timescale** buttons set how far the arrows go: one step, one
+  check (one cell of the partner examined), or one sweep (the whole
+  partner).
 - Press **◀ Play** at any time. The whole world, noise included, runs
   backward exactly.
 - Not every run survives. Set the noise seed to 42 at round 0 and the

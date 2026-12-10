@@ -8,7 +8,7 @@
   fb2d.html — standalone browser workbench for fb2d and the Wikivore agent.
   Open this file directly; it needs no server and loads nothing from the network.
 
-  Authored by Claude — v2.0, 2026-12-10.
+  Authored by Claude — v2.1, 2026-12-10.
   The simulator is the <script id="fb2d-engine"> block (a JavaScript port of
   fb2d.py, pools.py and the round logic of fb2d_server.py, checked against
   them by test_fb2d_html.py).  The examples are the <script id="fb2d-examples">
@@ -19,10 +19,10 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { font-family: 'SF Mono', 'Menlo', 'Consolas', monospace; background: #1a1a2e; color: #e0e0e0; overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
 
-.tbar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #16213e; border-bottom: 1px solid #0f3460; flex-wrap: wrap; }
+.tbar { display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: #16213e; border-bottom: 1px solid #0f3460; flex-wrap: wrap; }
 .tbar select, .tbar button, .tbar input[type=range] { font-family: inherit; font-size: 13px; }
 .tbar select { background: #0f3460; color: #e0e0e0; border: 1px solid #533483; padding: 4px 8px; border-radius: 4px; max-width: 250px; }
-.tbar button { background: #533483; color: #e0e0e0; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; min-width: 32px; white-space: nowrap; }
+.tbar button { background: #533483; color: #e0e0e0; border: none; padding: 5px 9px; border-radius: 4px; cursor: pointer; min-width: 30px; white-space: nowrap; }
 .tbar button:hover { background: #7b2cbf; }
 .tbar button:active { background: #9d4edd; }
 .tbar button.active { background: #e94560; }
@@ -37,9 +37,15 @@ body { font-family: 'SF Mono', 'Menlo', 'Consolas', monospace; background: #1a1a
 #btnExCleanup.active { background: #00b894; }
 #btnFreeFood.active { background: #fdcb6e; color: #2d3436; }
 #btnAgentView.active { background: #2e86de; }
-#stepDisplay { font-size: 13px; min-width: 120px; text-align: center; color: #ddd; }
-#speedSlider { width: 90px; accent-color: #533483; }
-#speedLabel { font-size: 11px; color: #999; min-width: 92px; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin: 0; border-right: 1px solid rgba(0,0,0,0.35); }
+.seg button:first-child { border-radius: 4px 0 0 4px; }
+.seg button:last-child { border-radius: 0 4px 4px 0; border-right: none; }
+.seg button.active { background: #2e86de; color: #fff; }
+button.mini { background: #533483; color: #e0e0e0; border: none; border-radius: 4px; cursor: pointer; padding: 1px 7px; font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: normal; margin-left: 4px; }
+#stepDisplay { font-size: 13px; min-width: 108px; text-align: center; color: #ddd; }
+#speedSlider { width: 72px; accent-color: #533483; }
+#speedLabel { font-size: 11px; color: #999; min-width: 84px; }
 .lbl { color: #aaa; font-size: 11px; }
 
 #status { display: flex; align-items: center; gap: 16px; padding: 4px 12px; background: #16213e; border-bottom: 1px solid #0f3460; font-size: 12px; flex-wrap: wrap; }
@@ -82,7 +88,7 @@ body { font-family: 'SF Mono', 'Menlo', 'Consolas', monospace; background: #1a1a
 .good { color: #6fe39a; }
 .legend { display: grid; grid-template-columns: 18px 1fr; gap: 3px 7px; align-items: center; color: #b9c0d8; }
 .legend i { display: block; width: 14px; height: 14px; border-radius: 2px; }
-#eventLog { font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; }
+#eventLog { font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; max-height: 172px; overflow-y: auto; }
 .ev { padding: 2px 4px; border-radius: 3px; cursor: pointer; color: #b9c0d8; display: grid; grid-template-columns: 76px 1fr; gap: 4px; }
 .ev:hover { background: #222c4d; }
 .ev .k { color: #6f7896; text-align: right; }
@@ -178,23 +184,22 @@ body { font-family: 'SF Mono', 'Menlo', 'Consolas', monospace; background: #1a1a
 <div id="toolbar" class="tbar">
   <span id="brand" title="fb2d workbench">fb2d</span>
   <select id="fileSelect" title="Examples"></select>
-  <span class="sep">|</span>
   <button id="btnReset" title="Back to round 0 (R)">&#x21BA;</button>
-  <button id="btnBack" title="One unit back (Left; Shift for ten)">&#x25C0;</button>
-  <button id="btnForward" title="One unit forward (Right; Shift for ten)">&#x25B6;</button>
-  <select id="unitSelect" title="What one press of the arrows moves by, and what Play counts (keys 1 2 3)">
-    <option value="round">by round</option>
-    <option value="check">by check</option>
-    <option value="sweep">by sweep</option>
-  </select>
+  <span class="lbl" title="How far one press of the arrows goes, and what Play counts in (keys 1 2 3)">Timescale:</span>
+  <span id="unitSeg" class="seg">
+    <button data-unit="round">step</button>
+    <button data-unit="check">check</button>
+    <button data-unit="sweep">sweep</button>
+  </span>
+  <button id="btnBack" title="Back by one unit of the timescale (Left; Shift for ten)">&#x25C0;</button>
+  <button id="btnForward" title="Forward by one unit of the timescale (Right; Shift for ten)">&#x25B6;</button>
   <button id="btnPlayBack" title="Play backwards (Shift+Space)">&#x25C0; Play</button>
   <button id="btnPlay" title="Play / pause (Space)">&#x25B6; Play</button>
   <input type="range" id="speedSlider" min="0" max="100" value="50" title="Speed, in units per second">
   <span id="speedLabel"></span>
-  <button id="btnNextEvent" title="Run until the next flip, repair or meal (.)">&#x23ED; event</button>
   <span id="stepDisplay">Round 0</span>
   <span class="spacer"></span>
-  <button id="btnAgentView" class="active" title="Agent view: organs, gauges and events (V)">Agent view</button>
+  <button id="btnAgentView" class="active" title="Click to switch the agent view (organs, gauges, events) on or off (V)">Agent view: on</button>
   <button id="btnModeToggle" title="Edit the grid (E)">&#x270E; Edit</button>
   <button id="btnMore" title="Save, snapshots">&#x22EF;</button>
   <button id="btnHelp" title="Help (?)">?</button>
@@ -291,10 +296,13 @@ body { font-family: 'SF Mono', 'Menlo', 'Consolas', monospace; background: #1a1a
   <div id="copies"></div>
   <h4>The world</h4>
   <div id="worldCard" class="statline"></div>
+  <h4>Events
+    <button id="btnPrevEvent" class="mini" title="Run backward to the previous flip, repair or meal (,)">&#x25C2; previous</button>
+    <button id="btnNextEvent" class="mini" title="Run forward until the next flip, repair or meal (.)">next &#x25B8;</button>
+    <span style="text-transform:none; letter-spacing:0; font-weight:normal;">or click one to find it</span></h4>
+  <div id="eventLog"></div>
   <h4>Reading the grid</h4>
   <div id="legend" class="legend"></div>
-  <h4>Events <span style="text-transform:none; letter-spacing:0; font-weight:normal;">(click one to find it)</span></h4>
-  <div id="eventLog"></div>
 </div>
 </div>
 
@@ -324,17 +332,19 @@ body { font-family: 'SF Mono', 'Menlo', 'Consolas', monospace; background: #1a1a
     <div class="cols">
     <div>
     <h3>Running</h3>
-    <kbd>&rarr;</kbd> <kbd>&larr;</kbd> one unit forward / back (<kbd>Shift</kbd>: ten)<br>
-    <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> unit: round, check, sweep<br>
+    <kbd>&rarr;</kbd> <kbd>&larr;</kbd> forward / back by one unit of the timescale (<kbd>Shift</kbd>: ten)<br>
+    <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> timescale: step, check, sweep<br>
     <kbd>Space</kbd> play / pause &nbsp; <kbd>Shift+Space</kbd> backwards<br>
-    <kbd>.</kbd> run to the next event &nbsp; <kbd>,</kbd> back to the last one<br>
+    <kbd>.</kbd> run to the next event (a flip, repair or meal) &nbsp; <kbd>,</kbd> back to the last one<br>
     <kbd>R</kbd> back to round 0<br>
     <kbd>N</kbd> noise &nbsp; <kbd>G</kbd> waste cleanup
-    <h3>Units</h3>
-    A <b>round</b> steps every instruction pointer once.<br>
-    A <b>check</b> runs until the followed pointer is back at the top of its program:
-    in the agent, one partner cell examined.<br>
-    A <b>sweep</b> runs until its eye is also back where it started: the whole partner examined.
+    <h3>Timescale</h3>
+    The arrows and Play move in units of the timescale you pick.<br>
+    A <b>step</b> is one round: every instruction pointer takes one step.<br>
+    A <b>check</b> is one cycle of the followed copy's program: one partner cell examined
+    (about 90 rounds in the narrow agent).<br>
+    A <b>sweep</b> runs until its eye is back where it started: the whole partner examined
+    (about 60,000 rounds).
     </div>
     <div>
     <h3>Looking</h3>
@@ -350,8 +360,8 @@ body { font-family: 'SF Mono', 'Menlo', 'Consolas', monospace; background: #1a1a
     snapshot (a run that can be replayed exactly, noise included).
     <h3>The three cheats</h3>
     <b>Noise</b> flips bits from a seeded list, so a run can be repeated and reversed.
-    <b>Food</b> restocks the food row. <b>Waste</b> removes garbage and supplies zeros,
-    for the examples that cannot eat.
+    <b>Food</b> restocks the food row. <b>Waste</b> removes garbage and supplies zeros;
+    it is offered only for examples that cannot eat.
     </div>
     </div>
     <p style="margin-top:12px;">More: the
@@ -1641,7 +1651,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = FB2D;
 
 <script>
 // ═══════════════════════════════════════════════════════════════════
-//  Interface.  Authored by Claude — v2.0, 2026-12-10; adapted from
+//  Interface.  Authored by Claude — v2.1, 2026-12-10; adapted from
 //  fb2d_gui.html.  The interface talks to the engine through api(),
 //  which has the shape of the old server's HTTP interface.
 // ═══════════════════════════════════════════════════════════════════
@@ -1968,7 +1978,7 @@ function frame() {
     ended = true;
   }
   const moved = Math.abs(world.round - k0);
-  if (dt > 0 && moved) rateEMA = rateEMA ? rateEMA * 0.8 + (moved / dt) * 0.2 : moved / dt;
+  if (dt > 0 && moved && r.left === Infinity) rateEMA = rateEMA ? rateEMA * 0.8 + (moved / dt) * 0.2 : moved / dt;
   syncState();
   afterStep();
   if (ended || (r.left !== Infinity && r.left <= 0)) { stopPlay(); return; }
@@ -1996,7 +2006,7 @@ function stopPlay() {
   document.getElementById('btnPlay').classList.remove('active');
   document.getElementById('btnPlayBack').textContent = '◀ Play';
   document.getElementById('btnPlayBack').classList.remove('active');
-  if (was) schedulePanel(true);
+  if (was) { schedulePanel(true); if (state) render(); }
 }
 
 function togglePlay(dir) {
@@ -2008,8 +2018,23 @@ function nextEvent(dir) { startRun(dir, 1, true); }
 
 function setUnit(u) {
   unit = u;
-  document.getElementById('unitSelect').value = u;
+  for (const b of document.querySelectorAll('#unitSeg button')) b.classList.toggle('active', b.dataset.unit === u);
   updateSpeed();
+}
+
+// What each timescale button means, with its measured length once one has gone by.
+function unitHints() {
+  const i = world.sim.activeIp;
+  const laps = watch.lapsDone(i), sweeps = watch.sweepsDone(i);
+  const about = (n, least) => n >= least ? ` About ${fmt(world.round / n)} rounds each so far, repairs and meals included.` : '';
+  const t = {
+    round: 'One round: every instruction pointer takes one step. (1)',
+    check: (anatomy ? 'One check: the followed copy runs one cycle of its program and examines one cell of its partner.'
+                    : 'One lap: until the followed pointer is back at its starting cell and heading.') + about(laps, 10) + ' (2)',
+    sweep: (anatomy ? 'One sweep: until the followed copy has examined its whole partner and its eye is back where it started.'
+                    : 'One sweep: until the pointer is back at its start with IX on its starting cell too.') + about(sweeps, 2) + ' (3)',
+  };
+  for (const b of document.querySelectorAll('#unitSeg button')) b.title = t[b.dataset.unit];
 }
 
 function fmtRate(x) {
@@ -2022,7 +2047,7 @@ function updateSpeed() {
   // slider 0..100 -> 1 .. 10 million units per second, on a log scale
   const v = parseInt(document.getElementById('speedSlider').value);
   speed = v >= 100 ? Infinity : Math.pow(10, v * 0.07);
-  const names = { round: 'rounds', check: 'checks', sweep: 'sweeps' };
+  const names = { round: 'rounds', check: anatomy ? 'checks' : 'laps', sweep: 'sweeps' };
   document.getElementById('speedLabel').textContent =
     (speed === Infinity ? 'max' : fmtRate(speed)) + ' ' + names[unit] + '/s';
   if (run) run.debt = Math.min(run.debt, 1);
@@ -2500,14 +2525,20 @@ function drawAnatomy() {
 }
 
 // Rings on the cells where something just happened: red for a flip,
-// green for a repair.  They fade with age, measured in rounds.
+// green for a repair.  They fade with age, measured in rounds: while
+// playing, about a second and a half of play; when standing still,
+// the last few checks.  Never more than a handful, so that a long
+// jump or a fast run does not leave the grid covered in them.
+const RING_PAUSED = 400, RING_MAX = 6;
 function drawRings() {
   const ev = watch.events, now = world.round, cs = cellSize, cols = state.cols;
-  const fade = Math.max(4000, run ? rateEMA * 1.5 : 0);
-  for (let i = ev.length - 1, n = 0; i >= 0 && n < 400; i--, n++) {
+  const steady = run && run.left === Infinity && !run.untilEvent;
+  const fade = steady ? Math.max(RING_PAUSED, rateEMA * 1.5) : RING_PAUSED;
+  for (let i = ev.length - 1, drawn = 0; i >= 0 && drawn < RING_MAX; i--) {
     const e = ev[i], age = now - e.k;
     if (age > fade) break;
     if (e.cell === undefined || e.t === 'escape') continue;
+    drawn++;
     const a = 1 - age / fade;
     const rgb = e.t === 'noise' ? '255,95,70' : e.t === 'repair' ? '90,235,140' : '255,95,162';
     const x = (e.cell % cols) * cs - vpX + cs / 2, y = Math.floor(e.cell / cols) * cs - vpY + cs / 2;
@@ -2557,9 +2588,8 @@ function describeExample() {
   document.getElementById('exDesc').textContent = it ? it.desc :
     (currentFile ? 'A grid opened from disk.' : 'A blank grid. Press E to edit: click a cell to choose its instruction.');
   document.getElementById('btnDemo').style.display = it && it.demo ? '' : 'none';
-  const u = document.getElementById('unitSelect');
-  u.options[1].textContent = anatomy ? 'by check' : 'by lap';
-  u.options[2].textContent = anatomy ? 'by sweep' : 'by sweep (IX home)';
+  document.querySelector('#unitSeg button[data-unit="check"]').textContent = anatomy ? 'check' : 'lap';
+  updateWorldBar();
   // a speed that suits the example: agents run fast, small programs slowly
   document.getElementById('speedSlider').value = anatomy ? 58 : 12;
   setUnit('round');
@@ -2684,7 +2714,7 @@ function updatePanel() {
     ? `<b>${state.noise_rate}</b> flips per million rounds, seed ${state.noise_seed}; <b>${fmt(state.noise_total_injected)}</b> so far`
     : (watch.flips ? `off (${fmt(watch.flips)} flips so far)` : 'off'));
   if (eats || state.free_food_enabled)
-    wd += '<br>Food cheat: ' + (state.free_food_enabled ? `on, restocked <b>${fmt(watch.refills)}</b> times`
+    wd += '<br>Food cheat: ' + (state.free_food_enabled ? 'on, the food row is restocked whenever it runs low'
       : '<span class="warn">off: when the food row is eaten, the agent starves</span>');
   if (state.waste_cleanup_enabled || (anatomy && !eats))
     wd += '<br>Waste cheat: ' + (state.waste_cleanup_enabled ? 'on: garbage is taken away, zeros are supplied'
@@ -2733,12 +2763,37 @@ function buildLegend() {
 
 function setAgentView(on) {
   agentView = on;
-  document.getElementById('btnAgentView').classList.toggle('active', on);
+  showAgentViewButton();
   document.getElementById('side').classList.toggle('hidden', !on);
   try { localStorage.setItem('fb2d.agentView', on ? '1' : '0'); } catch (e) { /* no storage */ }
   resizeCanvas();
   zoomFit();
   schedulePanel(true);
+}
+
+function showAgentViewButton() {
+  const b = document.getElementById('btnAgentView');
+  b.classList.toggle('active', agentView);
+  b.textContent = 'Agent view: ' + (agentView ? 'on' : 'off');
+}
+
+// The world bar offers only what can do something on this grid: noise needs rows between two
+// wall rows; Food is for copies that eat, Waste for copies that cannot.  A cheat that is on is
+// always shown, so that it can be turned off.
+function updateWorldBar() {
+  const own = !exampleInfo(currentFile);                 // a grid of the user's own: offer everything
+  const walls = own || world.detectNoiseRows().length > 0;
+  const eats = anatomy ? anatomy.copies.some(c => c.meal) : walls;
+  const cant = anatomy ? !eats : walls;
+  const st = state || {};
+  const show = (id, on) => { document.getElementById(id).style.display = on ? '' : 'none'; };
+  const food = eats || !!st.free_food_enabled, waste = cant || !!st.waste_cleanup_enabled;
+  const noise = walls || !!st.noise_enabled;
+  show('btnFreeFood', food); if (!food) show('freeFoodStats', false);
+  show('btnExCleanup', waste); if (!waste) show('exCleanupStats', false);
+  const bar = document.getElementById('worldBar'), was = bar.style.display;
+  bar.style.display = (noise || food || waste) ? '' : 'none';
+  if (bar.style.display !== was) { resizeCanvas(); if (fitted) zoomFit(); }
 }
 
 async function runDemo() {
@@ -4059,9 +4114,10 @@ async function doSnapshotLoad(file) {
 }
 
 // ── Button handlers ────────────────────────────────────────────
-async function pressNoise() { await toggleNoise(); refreshAll(); }
-async function pressWaste() { await toggleExCleanup(); refreshAll(); }
-async function pressFood() { await toggleFreeFood(); refreshAll(); }
+const offered = (id) => document.getElementById('worldBar').style.display !== 'none' && document.getElementById(id).style.display !== 'none';
+async function pressNoise() { if (!offered('btnNoise')) return; await toggleNoise(); refreshAll(); updateWorldBar(); }
+async function pressWaste() { if (!offered('btnExCleanup')) return; await toggleExCleanup(); refreshAll(); updateWorldBar(); }
+async function pressFood() { if (!offered('btnFreeFood')) return; await toggleFreeFood(); refreshAll(); updateWorldBar(); }
 async function noiseChanged() {
   if (noiseEnabled) await sendNoiseConfig();
   else {             // set while the noise is off: used when it is turned on
@@ -4104,9 +4160,11 @@ document.getElementById('btnForward').addEventListener('click', (e) => stepUnits
 document.getElementById('btnBack').addEventListener('click', (e) => stepUnits(-1, e.shiftKey ? 10 : 1));
 document.getElementById('btnPlayBack').addEventListener('click', () => togglePlay(-1));
 document.getElementById('btnPlay').addEventListener('click', () => togglePlay(1));
-document.getElementById('btnNextEvent').addEventListener('click', (e) => nextEvent(e.shiftKey ? -1 : 1));
+document.getElementById('btnNextEvent').addEventListener('click', () => nextEvent(1));
+document.getElementById('btnPrevEvent').addEventListener('click', () => nextEvent(-1));
 document.getElementById('speedSlider').addEventListener('input', updateSpeed);
-document.getElementById('unitSelect').addEventListener('change', (e) => { setUnit(e.target.value); e.target.blur(); });
+for (const b of document.querySelectorAll('#unitSeg button')) b.addEventListener('click', () => { setUnit(b.dataset.unit); b.blur(); });
+document.getElementById('unitSeg').addEventListener('mouseenter', unitHints);
 
 document.getElementById('btnZoomIn').addEventListener('click', () => zoomAt(viewW / 2, viewH / 2, 1.3));
 document.getElementById('btnZoomOut').addEventListener('click', () => zoomAt(viewW / 2, viewH / 2, 1 / 1.3));
@@ -4201,7 +4259,7 @@ if (window.ResizeObserver) new ResizeObserver(() => resizeCanvas()).observe(wrap
 
 async function init() {
   try { agentView = localStorage.getItem('fb2d.agentView') !== '0'; } catch (e) { /* no storage */ }
-  document.getElementById('btnAgentView').classList.toggle('active', agentView);
+  showAgentViewButton();
   document.getElementById('side').classList.toggle('hidden', !agentView);
   world.noise.reset(8);          // the seed the Noise button starts with
   resizeCanvas();

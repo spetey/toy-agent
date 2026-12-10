@@ -89,29 +89,43 @@ instruction pointer with its position and next instruction.
 
 | Control | Key | What it does |
 |---------|-----|--------------|
-| ◀ ▶ | ← → | One unit back or forward; with Shift, ten |
-| Unit | `1` `2` `3` | Round, check, or sweep (see below) |
+| Timescale: step, check, sweep | `1` `2` `3` | How far the arrows go, and what Play counts in (see below) |
+| ◀ ▶ | ← → | Back or forward by one unit of the timescale; with Shift, ten |
 | Play, ◀ Play | Space, Shift + Space | Run forward or backward; the slider sets the speed, up to "max" |
-| ⏭ event | `.` and `,` | Run to the next event, or back to the previous one |
+| previous, next (on the Events list) | `,` and `.` | Run back to the previous flip, repair or meal, or forward to the next one |
 | Reset | `R` | Return to round 0 |
 | Noise | `N` | Toggle noise; rate (flips per million rounds), bit type (any, parity, data) and seed are beside it |
-| Food | | Toggle free food: the food row is restocked when food runs low |
-| Waste | `G` | Toggle waste cleanup: dirty working cells are swapped for zeros from an outside pool |
-| Agent view | `V` | The commentary layer on or off |
+| Food | | Toggle free food: the food row is restocked when food runs low. Offered for copies that eat |
+| Waste | `G` | Toggle waste cleanup: dirty working cells are swapped for zeros from an outside pool. Offered only for copies that cannot eat (the repair-only example) |
+| Agent view: on / off | `V` | The commentary layer on or off |
 | Fit, zoom | `F`, `+` `-`, scroll wheel | Fit the grid to the window, zoom; drag to pan |
 | Follow | | Keep the instruction pointer in view (center, edge, off) |
 | Edit | `E` | Edit mode |
 | Help | `?` | Show the shortcut list |
 
-The three units:
+The three timescales:
 
-- A **round** steps every instruction pointer once.
-- A **check** runs until the followed pointer is back at the top of its
-  program. In the agent that is one partner cell examined, about 90
-  rounds.
-- A **sweep** runs until the pointer's eye is also back where it
-  started: the whole partner examined. In the narrow agent that is
-  about 660 checks, some 60,000 rounds.
+- A **step** is one round: every instruction pointer takes one step.
+- A **check** is one cycle of the followed copy's program, ending when
+  its pointer is back at the top. That is one partner cell examined:
+  86 rounds in the narrow agent when the cell is clean, more when the
+  cycle includes a repair or a meal.
+- A **sweep** runs until the copy's eye is also back where it started:
+  the whole partner examined. In the narrow agent that is about 660
+  checks, some 60,000 rounds.
+
+You do not have to know those numbers. The page finds the end of a
+check or a sweep by watching the pointer, and the tooltip on each
+timescale button gives the measured length once a few have gone by.
+For programs that are not the agent, the middle button reads **lap**:
+until the pointer is back at its starting cell and heading.
+
+The red and green rings mark what has just happened: the last few
+checks when the page is standing still, about a second and a half of
+play when it is running, and never more than six at once. The world
+bar offers only what can act on the loaded grid, so the tutorial
+programs, which have no walls for noise to fall between, show no
+world bar at all.
 
 Everything is reversible, including noise, food delivery and waste
 cleanup: stepping back undoes them, and the counts and the event list

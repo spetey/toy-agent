@@ -100,8 +100,15 @@ fb2d is a 2D reversible esoteric language where:
   the anatomy's meal cell, a repair = a `j` write whose result equals
   the pristine cell (otherwise a "bad write"), an escape = the IP in or
   beyond a wall row of its copy. Watch counts run backward with the
-  world. Units for stepping: round / check / sweep (keys 1 2 3), "next
-  event" (`.` and `,`). "Run the demo" sets the example's demo noise
+  world. Toolbar "Timescale" buttons step / check / sweep (keys 1 2 3;
+  internally `unit` = round / check / sweep; "lap" without anatomy) set
+  what the arrows and Play move by; "previous" / "next" on the Events
+  list (`,` and `.`) run to the neighbouring flip, repair or meal.
+  Rings (`drawRings`) cover the last 400 rounds when paused, 1.5 s of
+  play when playing, at most 6. The world bar shows Food only for
+  copies that eat, Waste only for copies that cannot, and is hidden for
+  menu examples with no wall rows (`updateWorldBar`); a user's own grid
+  gets all three. "Run the demo" sets the example's demo noise
   (narrow: 300 per 1M, seed 8, alive past 6M rounds; seed 42 breaks
   near round 204,000). On the bare grid, nonzero data cells are drawn
   as their payload number. `?load=name` opens an example.
