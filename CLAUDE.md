@@ -75,6 +75,55 @@ fb2d is a 2D reversible esoteric language where:
 
 - **`fb2d.py`** — The simulator. Interactive REPL with grid display,
   forward/reverse stepping, save/load. Run with `python3 fb2d.py`.
+- **`fb2d.html`** — Standalone browser workbench for fb2d (2026-12-10;
+  self-contained, open the file directly, no server; ★ the way to
+  watch the agent). **Edited by hand**: there is no build step other
+  than `embed_fb2d_examples.py` for the examples block. Three script
+  blocks: `<script id="fb2d-examples">` (JSON: menu, grids, anatomy;
+  rewritten in place by `embed_fb2d_examples.py`, never by hand),
+  `<script id="fb2d-engine">` (DOM-free: tables, `Sim` with step and
+  stepBack mirroring `fb2d.py`, `PyRandom` = Python's MT19937,
+  `NoisePool`, `WastePool`, `World` (rounds, cheats, snapshots, and an
+  `api(path, body)` that emulates `fb2d_server.py`'s endpoints), and
+  `Watch`), and the GUI script (canvas, toolbar, side panel, edit
+  mode; much of it lifted from `fb2d_gui.html`). If `fb2d.py`'s step
+  semantics change, change the engine too and run `test_fb2d_html.py`.
+  **Agent view** (the "abstraction layer", key `V`): for examples with
+  an anatomy (the two agents and the v8 pair) the page outlines and
+  names the organs, colours damage by comparison with the grid as
+  loaded (yellow one bit, red two or more), draws the fuel row as food
+  A-D / zeros / waste, and shows per copy what it is doing, gauges
+  (zeros ready, food, waste, hunger countdown), counts (checks, sweeps,
+  repairs, meals) and an event list. All of it comes from `Watch`,
+  which observes from outside: a check = the IP back at its home cell
+  and heading, a sweep = also IX on its home cell, a meal = the IP on
+  the anatomy's meal cell, a repair = a `j` write whose result equals
+  the pristine cell (otherwise a "bad write"), an escape = the IP in or
+  beyond a wall row of its copy. Watch counts run backward with the
+  world. Units for stepping: round / check / sweep (keys 1 2 3), "next
+  event" (`.` and `,`). "Run the demo" sets the example's demo noise
+  (narrow: 300 per 1M, seed 8, alive past 6M rounds; seed 42 breaks
+  near round 204,000). On the bare grid, nonzero data cells are drawn
+  as their payload number. `?load=name` opens an example.
+- **`embed_fb2d_examples.py`** — Writes the examples block of
+  `fb2d.html`: the grouped menu (`MENU`: 14 grids with labels,
+  descriptions, demo noise settings), the grids from `programs/`, and
+  the anatomy (organ rows, meal and hunger cells) computed from the
+  agent builders' layout functions. Run it after rebuilding any grid
+  in the menu; `--check` reports whether the page is up to date.
+- **`test_fb2d_html.py`** — Checks `fb2d.html`'s engine (extracted and
+  run in node) against the real Flask server through the same API
+  calls: MT19937 vs `random.Random`, every `.fb2d` in `programs/`
+  forward and back, the agents under noise with the cheats forward,
+  back and forward again, settings changed mid-run, random grids,
+  editing; plus the watcher (counts and events repeat exactly after a
+  round trip, flips equal the noise pool's count, repairs restore
+  pristine cells) and the examples block. Needs node and Flask.
+  `python3 test_fb2d_html.py [--quick]` (~2 min, quick ~40 s).
+- **`fb2d_server.py`**, **`fb2d_gui.html`** — The older server-backed
+  GUI (Flask, port 5001). Same grid drawing, no agent view, lists
+  every file in `programs/`. Kept working; `test_fb2d_html.py` uses the
+  server as the reference.
 - **`ifbc.py`** — Compiler from "intermediate fb" (ifb) to fb2d
   grid files. Supports variables, arithmetic, nested while loops, swap,
   zero, stream I/O. Run tests: `python3 ifbc.py --test-all`
@@ -352,7 +401,7 @@ project. `docs/README.md` is the index of everything under `docs/`.
   execution model, heads, cells and the two codes, what reversibility
   demands (guards, breadcrumbs, uncomputation), TC status, ifb.
 - **`docs/isa.md`** — The exact instruction set reference.
-- **`docs/gui.md`** — Using the browser GUI and the REPL (controls,
+- **`docs/gui.md`** — Using `fb2d.html`, the older server GUI and the REPL (agent view, controls,
   colors, editing).
 - **`docs/roadmap.md`** — Future goals and open problems.
 - **`docs/journey.md`** — History of the project in order.
@@ -423,10 +472,10 @@ timer triggers metabolism every 100 bypass cycles, preventing zero
 starvation at low noise rates.
 
 ```bash
-python3 fb2d_server.py          # default port 5001
-# Open http://localhost:5001, load agent-v1-narrow-w46
-# Click "Food" button to enable free-food cheat (auto-refill fuel)
-# Enable noise (pick any seed, 200 flips/1M), watch corrections + metabolism
+open fb2d.html                  # no server; the narrow agent is loaded
+# Press "Run the demo": noise 300 flips/1M, seed 8, Food cheat already on
+# (older server GUI: python3 fb2d_server.py, http://localhost:5001,
+#  load agent-v1-narrow-w46, click Food, enable noise)
 ```
 
 Also available: **`programs/agent-v1-w89.fb2d`** (wide agent, W=89,
@@ -812,7 +861,14 @@ python3 fb1d8.py --test
 python3 fb1d8.py                    # REPL: load fib, loop, s, b, src
 open fb1d8.html                     # browser workbench (no server needed)
 
-# Interactive GUI (load immunity-gadgets-v4-loop-w99 for the main example):
+# Standalone browser workbench (no server) and its checks:
+open fb2d.html
+python3 test_fb2d_html.py           # JS engine vs fb2d.py via the server API (needs node, Flask), ~2 min
+python3 test_fb2d_html.py --quick   # ~40 s
+python3 embed_fb2d_examples.py      # re-embed the menu's grids after rebuilding any of them
+python3 embed_fb2d_examples.py --check
+
+# Older server-backed GUI:
 python3 fb2d_server.py              # port 5001 (default)
 python3 fb2d_server.py 5002         # run a second instance on a different port
 ```

@@ -472,12 +472,13 @@ leaves the box exactly when the machine halts, that no grid cell changed,
 and that stepping fb2d back the same number of steps restores the
 starting state exactly.
 
-To watch one: `python3 programs/tc-counter-machine.py --save`, then in
-the GUI load `tc-rcm-double` (counter 1 starts at 5) or `tc-rcm-halve`
-(starts at 9). The IP circulates through the mirrors while CL and EX
+To watch one, open `fb2d.html` and choose **Counter machine: double**
+(counter 1 starts at 5) or **Counter machine: halve** (starts at 9)
+from the Turing completeness group. They are the grids that
+`python3 programs/tc-counter-machine.py --save` writes to `programs/`. The IP circulates through the mirrors while CL and EX
 slide along the two rows at the bottom.
 
-![The doubling machine in the GUI](img/tc-rcm-double.png)
+![The doubling machine in fb2d.html](img/tc-rcm-double.png)
 
 *The doubling machine, 30 steps in. The IP (red) is climbing an east
 column. CL (purple) is five cells from its wall: counter 1 is 5. EX

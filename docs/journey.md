@@ -318,6 +318,18 @@ moves, and writes nothing. For fb1d it is a translation of Brainfuck
 that pays one or two zeros for every decision the original program
 forgets.
 
+## A Page Anyone Can Open
+
+Until December 2026 the only way to watch the two-dimensional agent
+was to install Python and Flask and run a server. The simulator was
+then written a second time, in JavaScript, inside a single web page,
+`fb2d.html`, and checked against the Python one cell for cell, forward
+and backward, with the same noise. The page also describes the grid in
+the agent's own terms: it outlines and names the organs, says what
+each copy is doing, and keeps a list of every flip, repair and meal.
+That commentary is computed by the page from the outside; the agent
+knows nothing of it. See [gui.md](gui.md).
+
 ## Where It Stands
 
 Both the two-dimensional and the one-dimensional agents close the

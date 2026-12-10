@@ -12,10 +12,10 @@ Start with the project [README](../README.md). Then:
 |----------|-------------|
 | [philosophy.md](philosophy.md) | Why the project exists: agency and entropy, thermodynamic honesty, Deacon's autogen, what the agent does and does not show |
 | [agent.md](agent.md) | How the fb2d agent works: anatomy, the immune cycle, metabolism, hunger, the noise model, measured lifetimes |
-| [tutorial-fb2d.md](tutorial-fb2d.md) | Learning fb2d by doing: seven tiny programs to load and step through in the GUI |
+| [tutorial-fb2d.md](tutorial-fb2d.md) | Learning fb2d by doing: seven tiny programs to load and step through in `fb2d.html` |
 | [fb2d.md](fb2d.md) | The language: its four requirements, the execution model, cells and codes, what reversibility demands |
 | [isa.md](isa.md) | The instruction set reference: every opcode with exact semantics, read rules, and guards. Also as [isa.html](isa.html) and [isa.pdf](isa.pdf) |
-| [gui.md](gui.md) | Using the browser GUI and the command-line REPL: controls, colors, editing |
+| [gui.md](gui.md) | Using the browser page `fb2d.html` (agent view, controls, colors, editing), the older server GUI, and the command-line REPL |
 | [roadmap.md](roadmap.md) | Future goals and open problems |
 | [journey.md](journey.md) | The history of the project in order |
 

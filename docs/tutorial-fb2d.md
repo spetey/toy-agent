@@ -1,10 +1,11 @@
 # fb2d in seven small steps
 
-*Written by Claude, 2026-12-09 (v1.1).*
+*Written by Claude, 2026-12-10 (v1.2).*
 
 A hands-on introduction to the language the Wikivore is written in. It
 takes about half an hour, needs no background beyond having seen some
-programming language once, and uses the browser GUI throughout.
+programming language once, and uses the browser page `fb2d.html`
+throughout.
 
 Each step has a tiny ready-made grid. You load it, press an arrow key,
 and watch. Everything the text says will happen is checked against the
@@ -16,21 +17,15 @@ the complete instruction list, see [isa.md](isa.md).
 
 ## Setting up
 
-The simulator is a small Python program that runs on your own computer
-and shows itself in your browser. It cannot run on the GitHub page.
-Download the repository (the green **Code** button, then "Download
-ZIP", or `git clone`), and in its folder:
+The simulator is a single web page, `fb2d.html`. It cannot run on the
+GitHub page itself, so download the repository (the green **Code**
+button, then "Download ZIP", or `git clone`) and open `fb2d.html` from
+its folder in a browser. There is nothing to install.
 
-```bash
-pip install flask
-```
-
-```bash
-python3 fb2d_server.py
-```
-
-Open <http://localhost:5001>. The file list at the top left has six
-entries beginning `tutorial-`. The keys you need:
+The menu at the top left has a group called **Tutorial** with six
+entries, numbered to match the steps below. (Each is also a file in
+`programs/`, named `tutorial-1-walk.fb2d` and so on.) The keys you
+need:
 
 | Key | What it does |
 |---|---|
@@ -42,12 +37,15 @@ entries beginning `tutorial-`. The keys you need:
 | `e` | edit mode on, off |
 
 Hovering over a cell shows its position as (row, column) and its
-**payload**, the number it holds. The GUI draws a zero as a dot and a
-nonzero number as a green cell; to read the number, hover.
+**payload**, the number it holds. The page draws a zero as a dot and a
+nonzero number as the number itself. A few numbers (7, 11, 13, 14 and
+some larger ones) are also instructions, and a cell holding one of
+those is drawn as the instruction unless a head is resting on it. When
+in doubt, hover.
 
 ## 1. A walk
 
-Load **tutorial-1-walk**.
+Choose **1 · A walk** from the menu.
 
 ```
      0 1 2 3 4 5 6 7 8 9
@@ -68,13 +66,12 @@ the grid. The IP says where the program is; the heads say where its data
 is.
 
 Press → four times. The IP walks east, reaches the first `+`, and the
-cell under H0 turns green. Hover over it: payload 1. Two more steps:
-payload 3.
+cell under H0 turns green and shows 1. Two more steps: 3.
 
 Keep going. At the right-hand edge the IP reappears on the left. The
 grid is a **torus**: the right edge is glued to the left and the top to
 the bottom. After ten steps the IP is back where it began, and it does
-the same thing again: payload 6 after twenty steps.
+the same thing again: 6 after twenty steps.
 
 Two things to notice.
 
@@ -90,7 +87,7 @@ Two things to notice.
 
 ## 2. Mirrors
 
-Load **tutorial-2-racetrack**.
+Choose **2 · Mirrors**.
 
 ```
      0 1 2 3 4 5 6 7 8 9
@@ -114,7 +111,7 @@ This is a loop, the only kind there is: a closed track of mirrors.
 
 ## 3. Heads and data
 
-Load **tutorial-3-heads**. The code is one row:
+Choose **3 · Heads and data**. The code is one row:
 
 ```
  1   → . + + + E + + . W . .
@@ -131,7 +128,7 @@ There are two heads in play now. **H0** (cyan) starts on cell A.
 | `.` | add the cell under H1 to the cell under H0 |
 | `W` | move H0 one cell west |
 
-Step through it and hover as you go.
+Step through it and watch the two cells.
 
 - `+ + +`: A becomes 3.
 - `E`: H0 moves to B. Nothing changes value. Moving a head and changing
@@ -150,7 +147,7 @@ before. `+` is undone by `-`, `.` by `,` (subtract), `E` by `W`.
 
 ## 4. A decision
 
-Load **tutorial-4-decision**.
+Choose **4 · A decision**.
 
 ```
      0 1 2 3 4 5 6 7
@@ -192,7 +189,7 @@ bottom of the diagram.
 
 ## 5. A loop that ends
 
-Load **tutorial-5-loop**. This program adds $x$ into $y$ by counting $x$
+Choose **5 · A loop that ends**. This program adds $x$ into $y$ by counting $x$
 down.
 
 ```
@@ -202,7 +199,7 @@ down.
  4   . . x . . y . . c .          x = 3 under CL,  y = 4 under H0,  c = 0 under EX
 ```
 
-![The loop in the GUI](img/tutorial-fb2d-loop.png)
+![The loop in fb2d.html, after 12 steps](img/tutorial-fb2d-loop.png)
 
 One more head: **EX** (gold), on the cell marked c.
 
@@ -217,7 +214,7 @@ the right-hand end `%` asks whether $x$ is still nonzero; if so the IP
 goes up, back along the top, and down into `(` for another round.
 
 Press Space and watch, or step. After 33 steps the IP leaves to the
-east. Hover: $y = 7$, $x = 0$.
+east, with $y = 7$ and $x = 0$.
 
 Now the instructive part. Why are `(` and `P` there?
 
@@ -228,7 +225,7 @@ cases. So the program keeps a **breadcrumb**: `P` adds one to c on every
 round. On first arrival c is 0 and `(` lets the IP through; on every
 later arrival c is not 0 and `(` turns the IP from south to east.
 
-Hover over c at the end. It holds 3. The program did not manage to
+Look at c at the end. It holds 3. The program did not manage to
 destroy the number 3 by counting $x$ down to zero. It moved it. This is
 the second rule: **a reversible program cannot forget. It can only put
 the information somewhere else.**
@@ -243,7 +240,7 @@ were reading. Real programs move EX to a fresh cell first.)
 
 ## 6. Forgetting has a price
 
-Load **tutorial-6-forget**.
+Choose **6 · Forgetting has a price**.
 
 ```
  1   → . . Z ] . . . . .
@@ -276,7 +273,7 @@ honest source is compressible structure in its environment. See
 
 ## 7. Nothing can crash
 
-Load **tutorial-2-racetrack** again. You are going to damage it.
+Choose **2 · Mirrors** again. You are going to damage it.
 
 A cell is 16 bits. Eleven carry the payload and five are parity checks,
 arranged as an error-correcting code. Hover over the mirror at (1,1):
@@ -284,11 +281,12 @@ its raw value is `0x390a`, which is 14602.
 
 - Press `e`, click that mirror, type `14594` in the **Raw** box and
   press **Set**. That flips one payload bit. The cell turns yellow, the
-  GUI's mark for "one bit wrong", but it still shows `/` and the
+  page's mark for "one bit wrong", but it still shows `/` and the
   racetrack still works. The instruction set is spaced out so that one
   flipped bit is read as the instruction it was.
 - Now set it to `14626`. That is two payload bits wrong. The cell turns
-  red and is read as "do nothing". Press Space: the IP runs straight
+  red, shows a bare number where the `/` was, and is read as "do
+  nothing". Press Space: the IP runs straight
   through the broken corner, off the top of the grid, round the torus,
   and settles into some other orbit.
 
@@ -304,14 +302,15 @@ before a second one lands, using the parity bits, at a cost in zeros.
 
 ## Where to go next
 
-- **Watch the real thing.** Load `agent-v1-narrow-w46`, click **Food**,
-  click **Noise**, press Space. [gui.md](gui.md) explains the colors and
-  controls; [agent.md](agent.md) explains what you are looking at.
-- **See bigger programs.** Load `factorial` or `fibonacci`. These were
+- **Watch the real thing.** Choose **Wikivore, narrow** at the top of
+  the menu and press **Run the demo**. [gui.md](gui.md) explains the
+  colors and controls; [agent.md](agent.md) explains what you are
+  looking at.
+- **See bigger programs.** Choose **Factorial** or **Fibonacci**. These were
   produced by a small compiler, `ifbc.py`, from a ten-line source in a
   conventional-looking language; [fb2d.md](fb2d.md) shows the source.
-- **Write your own.** Choose **+ New program...** at the top of the file
-  list. In edit mode, click a cell to pick an instruction, and use the
+- **Write your own.** Choose **New blank grid…** at the bottom of the
+  menu. In edit mode, click a cell to pick an instruction, and use the
   **IP**, **H0**, **H1**, **CL**, **EX** buttons to place the pointer and
   the heads.
 - **The rest of the instruction set.** You have met 15 of the 62

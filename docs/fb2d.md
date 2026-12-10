@@ -214,12 +214,12 @@ about the language on unbounded grids.
 ## Writing programs
 
 **Start with the tutorial.** [tutorial-fb2d.md](tutorial-fb2d.md) walks
-through seven tiny programs in the GUI.
+through seven tiny programs in the browser page `fb2d.html`.
 
-**By hand.** The browser GUI (`python3 fb2d_server.py`) has an edit
-mode with an instruction picker, copy and paste of regions, notes on
-cells, and stepping in both directions. See the README for how to
-start it.
+**By hand.** The browser page `fb2d.html` has an edit mode with an
+instruction picker, copy and paste of regions, notes on cells, and
+stepping in both directions. Open the file in a browser; see
+[gui.md](gui.md).
 
 **With builders.** The agents are laid out by Python scripts in
 `programs/` that place instructions row by row.
@@ -247,7 +247,7 @@ end
 ```
 
 `python3 ifbc.py --test-all` compiles and runs sixteen such programs.
-Loading `factorial` in the GUI is a good way to see loops, mirrors, and
+Choosing **Factorial** in `fb2d.html` is a good way to see loops, mirrors, and
 the trail of breadcrumbs for the first time.
 
 ## The instruction set at a glance

@@ -29,13 +29,15 @@ and if the food runs out it dies.
 Nothing called "energy" is built in. The need to eat follows from one
 fact about the substrate: information is conserved.
 
-![The narrow Wikivore in the fb2d GUI](docs/img/wikivore-narrow-gui.png)
+![The narrow Wikivore in fb2d.html, agent view](docs/img/wikivore-agent-view.png)
 
-*The narrow agent (38×46 cells) under noise. Two copies of the same
-program, one above the other, each with its own instruction pointer
-(red/orange arrows), each scanning and repairing the other. Yellow
-cells currently hold a single-bit error. The green cells under each copy
-are food; the dots after them are zeros waiting to be spent.*
+*The narrow agent (38×46 cells) under noise, in the browser page
+`fb2d.html`. Two copies of the same program, A above B, each with its
+own instruction pointer (the red and orange arrow cells), each scanning
+and repairing the other. Yellow cells currently hold a flipped bit; the
+blue ring is the other copy's eye, checking one cell. On each copy's
+bottom row, orange cells are food and blue 0s are zeros waiting to be
+spent. The panel on the right says what each copy is doing.*
 
 ## Why build this?
 
@@ -149,55 +151,56 @@ is described in [`docs/fb2d.md`](docs/fb2d.md).
 
 ## See it run
 
-```bash
-pip install flask
-```
+Download the repository and open **`fb2d.html`** in a browser. It is
+one self-contained page with its own copy of the simulator: nothing to
+install, no server, and it works offline.
 
-```bash
-python3 fb2d_server.py
-```
+The narrow Wikivore is already loaded. Press **Run the demo** in the
+side panel. That turns on noise (300 bit flips per million rounds,
+seed 8) and plays. The Food cheat, which keeps restocking the agent's
+food row, is on from the start.
 
-Then open <http://localhost:5001> and:
-
-1. Load **agent-v1-narrow-w46** from the dropdown.
-2. Click **Food**. This turns on the free-food cheat, which keeps
-   refilling the agent's fuel row.
-3. Click **Noise**, and set a rate of 200 to 300 flips per million
-   rounds and any seed. Seed 8 gives a long run in the narrow agent.
-4. Press Space to play. Raise the batch size to speed up.
+The page opens in **agent view**, which describes the grid in the
+agent's own terms. The rows of each copy are outlined and named
+(immune system, metabolism, stomach, food row), and the side panel
+says what each copy is doing, how many zeros and how much food it has,
+and how many checks, repairs and meals it has made. Press `V` to see
+the bare grid instead.
 
 Things to watch for:
 
-- A cell turns **yellow** when noise flips one of its bits, and goes
-  back to normal when the other copy's interoceptor reaches it.
+- A cell turns **yellow** when noise flips one of its bits (a red ring
+  marks the spot), and goes back to normal when the other copy's blue
+  eye, its interoceptor, reaches it (a green ring).
 - A cell turns **red** when it has two flipped bits. The scanning copy
   fixes it by reading its own corresponding cell.
-- After a repair, or when the hunger countdown runs out, the
-  instruction pointer drops into the rows below the main code. That is
-  the metabolism. The gold **EX** marker on the green food row moves
-  east, turning food into zeros.
-- Press the back arrow at any time. The whole world, noise included,
-  runs backward exactly.
+- After a repair, or when the hunger countdown runs out, a copy's
+  instruction pointer drops into its metabolism rows. On its bottom
+  row, orange food turns into blue zeros, and zeros it has spent turn
+  grey.
+- The **Events** list records every flip, repair and meal. Press `.`
+  to run to the next one.
+- Press **◀ Play** at any time. The whole world, noise included, runs
+  backward exactly.
+- Not every run survives. Set the noise seed to 42 at round 0 and the
+  agent breaks near round 204,000.
 
-Without the GUI:
-
-```bash
-python3 fb2d.py
-```
-
-and then `load agent-v1-narrow-w46`, `run 1000`, `back 1000`, `show`,
-`help`.
+[`docs/gui.md`](docs/gui.md) describes the page in full. The older
+way to run the simulator, a small Python server with the same
+interface minus the agent view, is described there too, and there is a
+command-line REPL: `python3 fb2d.py`, then `load agent-v1-narrow-w46`,
+`run 1000`, `back 1000`, `show`, `help`.
 
 **New to the language?** [`docs/tutorial-fb2d.md`](docs/tutorial-fb2d.md)
-teaches fb2d in seven tiny programs you step through in the same GUI,
+teaches fb2d in seven tiny programs you step through on the same page,
 and [`docs/tutorial-fb1d.md`](docs/tutorial-fb1d.md) does the same for
 the one-dimensional language.
 
 **Nothing runs on the GitHub page itself.** GitHub shows these files;
-it does not execute them. The 2D simulator is a small Python program
-that you run on your own machine, as above. The 1D workbench,
-`fb1d.html`, is a single self-contained web page: download it and open
-it in a browser.
+it does not execute them. `fb2d.html` and the 1D workbench `fb1d.html`
+are each a single self-contained web page: download the repository
+(the green **Code** button, then "Download ZIP") and open them in a
+browser.
 
 ## What is real and what is a cheat
 
@@ -331,7 +334,7 @@ open. Some notes on the paper are in
 | [`docs/fb2d.md`](docs/fb2d.md) | The language: design constraints, cells, heads, mirrors, what reversibility demands |
 | [`docs/turing-completeness.md`](docs/turing-completeness.md) | Proofs that fb2d and fb1d are Turing-complete, with tested compilers |
 | [`docs/isa.md`](docs/isa.md) | Full instruction set reference (62 opcodes) |
-| [`docs/gui.md`](docs/gui.md) | Using the browser GUI and the command-line REPL |
+| [`docs/gui.md`](docs/gui.md) | Using the browser workbench `fb2d.html` and the command-line REPL |
 | [`docs/roadmap.md`](docs/roadmap.md) | Future goals and open problems |
 | [`docs/journey.md`](docs/journey.md) | History of the project |
 | [`docs/README.md`](docs/README.md) | Index of all the documents, including design notes |
@@ -339,9 +342,10 @@ open. Some notes on the paper are in
 ## Repository layout
 
 ```
+fb2d.html               The browser workbench: open it directly, no server
 fb2d.py                 The simulator and command-line REPL
-fb2d_server.py          Flask server for the browser GUI
-fb2d_gui.html           The browser GUI
+fb2d_server.py          Flask server for the older browser GUI
+fb2d_gui.html           The older browser GUI
 pools.py                Reversible noise injection and waste cleanup
 ifbc.py                 Compiler from a small imperative language (ifb) to fb2d
 programs/               Agent builders, saved grids (.fb2d), tests, experiments
@@ -426,6 +430,10 @@ python3 programs/tc-counter-machine.py
 python3 programs/tutorial-fb2d.py
 ```
 
+```bash
+python3 test_fb2d_html.py
+```
+
 The first builds the narrow agent and checks that it cycles and that
 10,000 steps forward and back restore the starting state. The second
 builds the wide agent. The next two test the metabolism and the immune
@@ -433,7 +441,9 @@ system separately. `test_reversibility.py` runs every grid-writing
 instruction forward and back under every way the heads can overlap.
 `tc-counter-machine.py` checks the Turing-completeness construction
 against a reference interpreter, and `tutorial-fb2d.py` checks every
-claim the tutorial makes. Lifetime measurements are slower; see
+claim the tutorial makes. `test_fb2d_html.py` checks the simulator
+inside `fb2d.html` against the Python one, cell for cell, forward and
+backward, with noise (it needs Node.js and Flask). Lifetime measurements are slower; see
 `python3 programs/compare-agents-mttf.py --help`.
 
 ## Status and acknowledgements

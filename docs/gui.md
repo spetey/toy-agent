@@ -2,12 +2,164 @@
 
 *Written by Claude, working with Steve.*
 
-There are two ways to run fb2d: a browser GUI, which is the best way to
-watch the agent, and a command-line REPL.
+There are three ways to run fb2d: the browser page `fb2d.html`, which
+is the best way to watch the agent; an older browser GUI served by a
+small Python program; and a command-line REPL.
 
-## Browser GUI
+## The browser page: `fb2d.html`
 
-The GUI needs Flask.
+Open `fb2d.html` in a browser, straight from the folder you downloaded.
+It is one self-contained file with its own copy of the simulator,
+written in JavaScript. There is nothing to install, it needs no
+server, and it works offline. Nothing you do on it is sent anywhere.
+
+### Watching the agent
+
+The narrow Wikivore is loaded when the page opens. Press **Run the
+demo** in the side panel. That turns on noise at 300 flips per million
+rounds with seed 8 and starts playing; the Food cheat is already on.
+With that seed the agent is still running after six million rounds.
+
+The example menu at the top left has five groups:
+
+| Group | What is in it |
+|-------|---------------|
+| The agent | The narrow Wikivore (the flagship) and the wide one |
+| Parts of the agent | Repair only, which cannot eat and needs **Waste**; eating only |
+| Tutorial | The six small programs of [tutorial-fb2d.md](tutorial-fb2d.md) |
+| Turing completeness | Two counter machines from [turing-completeness.md](turing-completeness.md) |
+| Small programs | Fibonacci and factorial |
+
+The last two entries open a `.fb2d` file from your disk (you can also
+drag one onto the page) and make a blank grid. Adding `?load=name` to
+the page's address opens it on that example, for instance
+`fb2d.html?load=tutorial-5-loop`.
+
+### Agent view
+
+The page opens in agent view, which describes the grid in the agent's
+own terms. Press `V`, or the **Agent view** button, to switch it off
+and see the bare grid.
+
+On the grid:
+
+| Marking | Meaning |
+|---------|---------|
+| Outlined, named bands | The organs of each copy: immune system, metabolism, stomach, and the row of food, zeros and waste |
+| Red and orange arrow cells | The instruction pointers of copy A and copy B |
+| Blue ring | A copy's eye: its interoceptor `IX`, on the partner cell it is checking |
+| Yellow cell | Differs from the program as loaded in one bit |
+| Red cell | Differs in two or more bits |
+| Red ring, fading | Noise flipped a bit here a moment ago |
+| Green ring, fading | A repair happened here a moment ago |
+| Orange cells `A` to `D` on the bottom row | Food: runs of identical cells |
+| Blue `0` on the bottom row | Zeros ready to spend |
+| Grey cells on the bottom row | Waste: zeros already spent |
+| `o` | Filler no-op |
+| `~` | Wall |
+
+The heads of each instruction pointer are outlined in both views: `H0`
+cyan, `H1` green, `CL` purple, `IX` blue, `EX` gold. The status line
+under the toolbar gives their coordinates.
+
+In agent view, damage is judged by comparing each cell with the
+program as it was loaded, so the page can tell a repaired cell from a
+miscorrected one. With agent view off, cells are coloured by their own
+Hamming check instead: yellow for a correctable single-bit error, red
+for a detected double error.
+
+The side panel has one card for each copy. It says in words what the
+copy is doing at this moment (examining a cell, taking the clean
+shortcut, repairing, eating), shows gauges for zeros ready, food, waste
+and the hunger countdown, and counts checks, sweeps, repairs and meals.
+Below the cards are the state of the world (noise, cheats, whether
+both copies are still running) and the **Events** list: every flip,
+repair, meal and refill, with its round. Click an event to find its
+cell. If a copy's instruction pointer leaves its body, the card says
+so; that copy is broken.
+
+The agent view is a commentary computed by the page from the outside,
+by watching the grid. The agent itself has no access to it, and it
+changes nothing about how the simulation runs. It is available for the
+three examples whose layout the page knows (the two agents and the
+repair-only pair). For other programs the panel shows a card for each
+instruction pointer with its position and next instruction.
+
+### Controls
+
+| Control | Key | What it does |
+|---------|-----|--------------|
+| ◀ ▶ | ← → | One unit back or forward; with Shift, ten |
+| Unit | `1` `2` `3` | Round, check, or sweep (see below) |
+| Play, ◀ Play | Space, Shift + Space | Run forward or backward; the slider sets the speed, up to "max" |
+| ⏭ event | `.` and `,` | Run to the next event, or back to the previous one |
+| Reset | `R` | Return to round 0 |
+| Noise | `N` | Toggle noise; rate (flips per million rounds), bit type (any, parity, data) and seed are beside it |
+| Food | | Toggle free food: the food row is restocked when food runs low |
+| Waste | `G` | Toggle waste cleanup: dirty working cells are swapped for zeros from an outside pool |
+| Agent view | `V` | The commentary layer on or off |
+| Fit, zoom | `F`, `+` `-`, scroll wheel | Fit the grid to the window, zoom; drag to pan |
+| Follow | | Keep the instruction pointer in view (center, edge, off) |
+| Edit | `E` | Edit mode |
+| Help | `?` | Show the shortcut list |
+
+The three units:
+
+- A **round** steps every instruction pointer once.
+- A **check** runs until the followed pointer is back at the top of its
+  program. In the agent that is one partner cell examined, about 90
+  rounds.
+- A **sweep** runs until the pointer's eye is also back where it
+  started: the whole partner examined. In the narrow agent that is
+  about 660 checks, some 60,000 rounds.
+
+Everything is reversible, including noise, food delivery and waste
+cleanup: stepping back undoes them, and the counts and the event list
+run backward with the grid. Hover over a cell to see its value, its
+Hamming check, and the instruction it selects.
+
+Noise only falls on rows that lie between two wall rows, that is, on
+the agents' code. A seed fixes the whole list of flips, so the same
+seed gives the same run every time. Seeds matter: on the narrow agent
+at 300 flips per million rounds, seed 8 runs past six million rounds
+and seed 42 breaks near round 204,000.
+
+### Saving
+
+The **⋯** menu saves the current grid as a `.fb2d` file, which the
+Python tools can also read. It also saves and loads a **snapshot**:
+the starting grid, the settings, and the round number. Loading a
+snapshot replays the run from round 0, noise included, so it restores
+the state exactly.
+
+### Editing
+
+In edit mode, click a cell to choose an instruction from a picker, or
+type a raw 16-bit value. Drag to select a region; then copy, cut,
+paste (Ctrl or Cmd with C, X, V), or delete. The edit bar has buttons
+to add and remove instruction pointers and to place a head by clicking
+a cell. Outside edit mode too, right-click a cell to attach a note and
+Shift-drag to label a region; clicking an IP's name in the status line
+shows or hides its heads.
+
+### How the page is kept honest
+
+The page's simulator is a second implementation, so it is tested
+against the Python one. `python3 test_fb2d_html.py` (it needs Node.js
+and Flask) runs every grid in `programs/`, the agents under noise with
+the cheats on, and a set of random grids, in both implementations,
+forward and backward, and compares every cell and every head. Noise
+uses the same random number generator as Python, so a seed gives the
+same run in both. The example grids inside the page are copied from
+`programs/` by `python3 embed_fb2d_examples.py`; run it again after
+rebuilding a grid.
+
+## The older server GUI
+
+`fb2d_gui.html` is the page that `fb2d.html` grew out of. It draws the
+same grid but leaves the simulating to the Python simulator, through a
+small Flask server. It has no agent view, and its file menu lists
+every grid in `programs/`, including the historical ones.
 
 ```bash
 pip install flask
@@ -18,79 +170,13 @@ python3 fb2d_server.py
 ```
 
 Open <http://localhost:5001>. To run a second instance, give another
-port: `python3 fb2d_server.py 5002`.
+port: `python3 fb2d_server.py 5002`. Load **agent-v1-narrow-w46**,
+click **Food**, click **Noise**, and press Space. Its **Batch** box
+sets how many rounds run per frame. In this GUI, yellow and red cells
+are coloured by their own Hamming check, and nonzero cells on a food
+row are green.
 
-### Watching the agent
-
-1. Choose **agent-v1-narrow-w46** in the file dropdown (or
-   **agent-v1-w89** for the wide agent).
-2. Click **Food** to turn on the free-food switch.
-3. Click **Noise**. Set the rate (flips per million rounds; 200 to 300
-   is lively) and a seed.
-4. Press Space to play. Increase **Batch** to run many rounds per
-   frame.
-
-For the immune system alone, without metabolism, load
-**immunity-gadgets-v8-correction-mask-w88** and click **Waste** in
-place of **Food**.
-
-To see ordinary programs, load **factorial** or **fibonacci**. To learn
-the language from scratch, load the six **tutorial-** files in order
-and follow [tutorial-fb2d.md](tutorial-fb2d.md). The two **tc-rcm-**
-files are counter machines compiled to mirrors, from
-[turing-completeness.md](turing-completeness.md).
-
-### What the colors mean
-
-| Marking | Meaning |
-|---------|---------|
-| Red and orange arrows | The instruction pointers and their directions |
-| Cyan, green outlines | `H0`, `H1` |
-| Purple outline | `CL` |
-| Blue outline | `IX`, the interoceptor |
-| Gold outline | `EX`, the exteroceptor |
-| Yellow cell | One flipped bit (nonzero syndrome, correctable) |
-| Red cell | Two flipped bits (detected, not correctable from the cell alone) |
-| Green cell | Nonzero data on a fuel row: food or garbage |
-| `o` | Filler no-op |
-| `~` | Boundary marker |
-| `.` | Zero |
-
-Hover over a cell to see its payload, its syndrome status, and the
-instruction it decodes to.
-
-### Controls
-
-| Control | Key | What it does |
-|---------|-----|--------------|
-| Step forward, back | → ← | One round each way |
-| Step by batch | Shift + → ← | The batch size each way |
-| Play, pause | Space | Run forward; Shift + Space, or the ◀ Play button, runs backward |
-| Reset | `r` | Return to round 0 |
-| Noise | `n` | Toggle noise; rate, bit type (any, parity, data), and seed are beside it |
-| Waste | `g` | Toggle waste cleanup: dirty working cells are swapped for zeros from an outside pool |
-| Food | | Toggle free food: the fuel row is refilled when food runs low |
-| Fit | `f` | Fit the grid to the window |
-| Zoom | `+` `-`, scroll wheel | Zoom; drag to pan |
-| Follow | | Keep the instruction pointer in view (center, edge, off) |
-| Edit | `e` | Edit mode |
-| Help | `?` | Show the shortcut list |
-
-Everything is reversible, including noise, waste cleanup, and food
-delivery: stepping back undoes them.
-
-**Snapshot** saves the starting file, the settings, and the round
-number. **Load Snap** replays from round 0 to restore the state, so a
-snapshot of a long run takes a while to load.
-
-### Editing
-
-In edit mode, click a cell to choose an instruction from a picker, or
-type a raw 16-bit value. Drag to select a region; then copy, cut,
-paste (Ctrl or Cmd with C, X, V), or delete. Right-click a cell to attach a note. Shift-drag to
-label a region. **+ IP** and **- IP** add and remove instruction
-pointers, and clicking an IP's label in the status bar shows or hides
-its heads.
+![The narrow agent in the older GUI](img/wikivore-narrow-gui.png)
 
 ## Command-line REPL
 
@@ -114,13 +200,13 @@ python3 fb2d.py
 | `save <name>` | Save the current state |
 | `help` | The full command list |
 
-The REPL has no noise or food. Those live in the GUI server and in the
-test scripts under `programs/`.
+The REPL has no noise or food. Those live in the browser page, the GUI
+server, and the test scripts under `programs/`.
 
 ## The one-dimensional workbenches
 
 `fb1d.html` and `fb1d8.html` are single files with their own
-interpreters. Open them directly in a browser; no server is needed.
+interpreters, like `fb2d.html`. Open them directly in a browser.
 `fb1d.html` includes the 1D agent as its "agent" example, and
 [tutorial-fb1d.md](tutorial-fb1d.md) is a guided introduction that uses
 its "blank" tape.
