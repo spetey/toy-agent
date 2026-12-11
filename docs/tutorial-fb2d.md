@@ -17,8 +17,8 @@ the complete instruction list, see [isa.md](isa.md).
 
 ## Setting up
 
-The simulator is a single web page, `fb2d.html`. It cannot run on the
-GitHub page itself, so download the repository (the green **Code**
+The simulator is a single web page, `fb2d.html`. Open it at
+<https://spetey.github.io/toy-agent/fb2d.html>, or download the repository (the green **Code**
 button, then "Download ZIP", or `git clone`) and open `fb2d.html` from
 its folder in a browser. There is nothing to install.
 

@@ -8,8 +8,8 @@ small Python program; and a command-line REPL.
 
 ## The browser page: `fb2d.html`
 
-Open `fb2d.html` in a browser, straight from the folder you downloaded.
-It is one self-contained file with its own copy of the simulator,
+Open <https://spetey.github.io/toy-agent/fb2d.html>, or open `fb2d.html` in a browser straight
+from the folder you downloaded. It is one self-contained file with its own copy of the simulator,
 written in JavaScript. There is nothing to install, it needs no
 server, and it works offline. Nothing you do on it is sent anywhere.
 

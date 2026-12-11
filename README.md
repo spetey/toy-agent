@@ -2,6 +2,9 @@
 
 The Wikivore is a toy agent that has to work to stay alive.
 
+**[▶ Run it in your browser](https://spetey.github.io/toy-agent/fb2d.html)** (press "Run the demo")
+· [project page](https://spetey.github.io/toy-agent/)
+
 > **Read next:** [why build it](docs/philosophy.md) ·
 > [how the agent works](docs/agent.md) ·
 > [a hands-on tutorial](docs/tutorial-fb2d.md) ·
@@ -151,9 +154,10 @@ is described in [`docs/fb2d.md`](docs/fb2d.md).
 
 ## See it run
 
-Download the repository and open **`fb2d.html`** in a browser. It is
-one self-contained page with its own copy of the simulator: nothing to
-install, no server, and it works offline.
+Open **[the workbench](https://spetey.github.io/toy-agent/fb2d.html)** in a browser, or download
+the repository and open `fb2d.html` from its folder. It is one
+self-contained page with its own copy of the simulator: nothing to
+install, no server, and the downloaded copy works offline.
 
 The narrow Wikivore is already loaded. Press **Run the demo** in the
 side panel. That turns on noise (300 bit flips per million rounds,
@@ -201,11 +205,13 @@ teaches fb2d in seven tiny programs you step through on the same page,
 and [`docs/tutorial-fb1d.md`](docs/tutorial-fb1d.md) does the same for
 the one-dimensional language.
 
-**Nothing runs on the GitHub page itself.** GitHub shows these files;
-it does not execute them. `fb2d.html` and the 1D workbench `fb1d.html`
-are each a single self-contained web page: download the repository
-(the green **Code** button, then "Download ZIP") and open them in a
-browser.
+**Nothing runs on the github.com page itself.** It shows these files
+and does not execute them. The workbenches are served from the
+project's GitHub Pages site: [fb2d](https://spetey.github.io/toy-agent/fb2d.html), the 1D
+workbench [fb1d](https://spetey.github.io/toy-agent/fb1d.html) and the 8-bit teaching version
+[fb1d8](https://spetey.github.io/toy-agent/fb1d8.html). Each is a single self-contained web page,
+so you can also download the repository (the green **Code** button,
+then "Download ZIP") and open them from its folder.
 
 ## What is real and what is a cheat
 

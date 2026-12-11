@@ -112,8 +112,9 @@ fb2d is a 2D reversible esoteric language where:
   (narrow: 300 per 1M, seed 8, alive past 6M rounds; seed 42 breaks
   near round 204,000) and plays at 20 checks per second. Every example
   loads at 20 units of the timescale per second (`SPEED_DEFAULT`, the
-  slider position of exactly 20; Steve found faster defaults too fast). On the bare grid, nonzero data cells are drawn
-  as their payload number. `?load=name` opens an example.
+  slider position of exactly 20; Steve found faster defaults too
+  fast). On the bare grid, nonzero data cells are drawn as their
+  payload number. `?load=name` opens an example.
 - **`embed_fb2d_examples.py`** — Writes the examples block of
   `fb2d.html`: the grouped menu (`MENU`: 14 grids with labels,
   descriptions, demo noise settings), the grids from `programs/`, and
@@ -130,8 +131,9 @@ fb2d is a 2D reversible esoteric language where:
   pristine cells) and the examples block. Needs node and Flask.
   `python3 test_fb2d_html.py [--quick]` (~2 min, quick ~40 s).
 - **`index.html`**, **`.nojekyll`** — Landing page for the GitHub Pages
-  site (`spetey.github.io/toy-agent/`, live only once Pages is turned
-  on in the repo settings, deploying from `main`). Self-contained, no
+  site (`spetey.github.io/toy-agent/`; Pages was turned on 2026-12-11,
+  deploying from `main`, and the README, tutorials and gui.md link to
+  the workbenches there). Self-contained, no
   scripts, styled like the workbench. It is a shorter, restyled README
   (hero, the argument in four cards, the loop diagram as inline SVG,
   main ideas, what is real and what is a cheat, the Computational Life

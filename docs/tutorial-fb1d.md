@@ -14,11 +14,10 @@ order.
 
 ## Setting up
 
-Open the file `fb1d.html` in a browser. No server or installation is
-needed, but the file has to be on your computer: GitHub shows its
-source text and does not run it. Download the repository (the green
-**Code** button, then "Download ZIP"), or just that one file, and
-double-click it.
+Open the workbench at <https://spetey.github.io/toy-agent/fb1d.html>. It is a single web page
+with no server behind it, so you can also download the repository (the
+green **Code** button, then "Download ZIP"), or just the file
+`fb1d.html`, and double-click it.
 
 Choose **blank** in the **example** list. Scroll down past the tape to
 the panel **Your program (blank tape)**. It has a box for your program
