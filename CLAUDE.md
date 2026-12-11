@@ -110,7 +110,9 @@ fb2d is a 2D reversible esoteric language where:
   menu examples with no wall rows (`updateWorldBar`); a user's own grid
   gets all three. "Run the demo" sets the example's demo noise
   (narrow: 300 per 1M, seed 8, alive past 6M rounds; seed 42 breaks
-  near round 204,000). On the bare grid, nonzero data cells are drawn
+  near round 204,000) and plays at 20 checks per second. Every example
+  loads at 20 units of the timescale per second (`SPEED_DEFAULT`, the
+  slider position of exactly 20; Steve found faster defaults too fast). On the bare grid, nonzero data cells are drawn
   as their payload number. `?load=name` opens an example.
 - **`embed_fb2d_examples.py`** — Writes the examples block of
   `fb2d.html`: the grouped menu (`MENU`: 14 grids with labels,

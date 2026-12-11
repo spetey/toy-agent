@@ -8,7 +8,7 @@
   fb2d.html — standalone browser workbench for fb2d and the Wikivore agent.
   Open this file directly; it needs no server and loads nothing from the network.
 
-  Authored by Claude — v2.1, 2026-12-10.
+  Authored by Claude — v2.2, 2026-12-11.
   The simulator is the <script id="fb2d-engine"> block (a JavaScript port of
   fb2d.py, pools.py and the round logic of fb2d_server.py, checked against
   them by test_fb2d_html.py).  The examples are the <script id="fb2d-examples">
@@ -195,7 +195,7 @@ button.mini { background: #533483; color: #e0e0e0; border: none; border-radius: 
   <button id="btnForward" title="Forward by one unit of the timescale (Right; Shift for ten)">&#x25B6;</button>
   <button id="btnPlayBack" title="Play backwards (Shift+Space)">&#x25C0; Play</button>
   <button id="btnPlay" title="Play / pause (Space)">&#x25B6; Play</button>
-  <input type="range" id="speedSlider" min="0" max="100" value="50" title="Speed, in units per second">
+  <input type="range" id="speedSlider" min="0" max="100" value="19" title="Speed, in units of the timescale per second">
   <span id="speedLabel"></span>
   <span id="stepDisplay">Round 0</span>
   <span class="spacer"></span>
@@ -1911,7 +1911,8 @@ function saveAnnotations() {
 const UNIT_CAP = 2000000;      // a check or sweep gives up after this many rounds
 const EVENT_CAP = 50000000;    // "next event" gives up after this many
 let unit = 'round';
-let speed = 1000;              // units per second
+let speed = 20;                // units per second
+const SPEED_DEFAULT = 19;      // slider position of 20 units per second
 let run = null;                // the motion in progress, if any
 let playing = false;           // true while a run is in progress
 let playDirection = 1;
@@ -2044,9 +2045,10 @@ function fmtRate(x) {
 }
 
 function updateSpeed() {
-  // slider 0..100 -> 1 .. 10 million units per second, on a log scale
+  // slider 0..100 -> about 1 .. 8 million units per second, on a log scale;
+  // SPEED_DEFAULT on the slider is exactly 20 units per second
   const v = parseInt(document.getElementById('speedSlider').value);
-  speed = v >= 100 ? Infinity : Math.pow(10, v * 0.07);
+  speed = v >= 100 ? Infinity : 20 * Math.pow(10, (v - SPEED_DEFAULT) * 0.07);
   const names = { round: 'rounds', check: anatomy ? 'checks' : 'laps', sweep: 'sweeps' };
   document.getElementById('speedLabel').textContent =
     (speed === Infinity ? 'max' : fmtRate(speed)) + ' ' + names[unit] + '/s';
@@ -2590,8 +2592,8 @@ function describeExample() {
   document.getElementById('btnDemo').style.display = it && it.demo ? '' : 'none';
   document.querySelector('#unitSeg button[data-unit="check"]').textContent = anatomy ? 'check' : 'lap';
   updateWorldBar();
-  // a speed that suits the example: agents run fast, small programs slowly
-  document.getElementById('speedSlider').value = anatomy ? 58 : 12;
+  // every example starts at 20 units of the timescale per second
+  document.getElementById('speedSlider').value = SPEED_DEFAULT;
   setUnit('round');
   lastHunger.length = 0;
   buildLegend();
@@ -2804,9 +2806,11 @@ async function runDemo() {
   document.getElementById('noiseSeed').value = it.demo.seed;
   document.getElementById('noiseType').value = 'any';
   if (!noiseEnabled) await toggleNoise(); else await sendNoiseConfig();
-  setUnit('round');
-  document.getElementById('speedSlider').value = 62;
-  updateSpeed();
+  // 20 checks per second: the eye moves one cell at a time, and at the demo's
+  // noise rate a flip arrives every couple of seconds.  (At 20 steps per second
+  // the first flip would be minutes away.)
+  document.getElementById('speedSlider').value = SPEED_DEFAULT;
+  setUnit(anatomy ? 'check' : 'round');
   refreshAll();
   togglePlay(1);
 }

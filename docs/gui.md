@@ -91,7 +91,7 @@ instruction pointer with its position and next instruction.
 |---------|-----|--------------|
 | Timescale: step, check, sweep | `1` `2` `3` | How far the arrows go, and what Play counts in (see below) |
 | ◀ ▶ | ← → | Back or forward by one unit of the timescale; with Shift, ten |
-| Play, ◀ Play | Space, Shift + Space | Run forward or backward; the slider sets the speed, up to "max" |
+| Play, ◀ Play | Space, Shift + Space | Run forward or backward. The slider sets the speed in units of the timescale per second: 20 to begin with, up to "max" |
 | previous, next (on the Events list) | `,` and `.` | Run back to the previous flip, repair or meal, or forward to the next one |
 | Reset | `R` | Return to round 0 |
 | Noise | `N` | Toggle noise; rate (flips per million rounds), bit type (any, parity, data) and seed are beside it |
