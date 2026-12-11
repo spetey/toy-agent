@@ -346,6 +346,7 @@ open. Some notes on the paper are in
 
 ```
 fb2d.html               The browser workbench: open it directly, no server
+index.html              Landing page for a GitHub Pages site (a short, restyled README)
 fb2d.py                 The simulator and command-line REPL
 fb2d_server.py          Flask server for the older browser GUI
 fb2d_gui.html           The older browser GUI

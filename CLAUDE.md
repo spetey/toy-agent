@@ -127,6 +127,17 @@ fb2d is a 2D reversible esoteric language where:
   round trip, flips equal the noise pool's count, repairs restore
   pristine cells) and the examples block. Needs node and Flask.
   `python3 test_fb2d_html.py [--quick]` (~2 min, quick ~40 s).
+- **`index.html`**, **`.nojekyll`** — Landing page for the GitHub Pages
+  site (`spetey.github.io/toy-agent/`, live only once Pages is turned
+  on in the repo settings, deploying from `main`). Self-contained, no
+  scripts, styled like the workbench. It is a shorter, restyled README
+  (hero, the argument in four cards, the loop diagram as inline SVG,
+  main ideas, what is real and what is a cheat, the Computational Life
+  table, links). Its run links are relative (`fb2d.html`, `fb1d.html`);
+  its doc links are absolute to `github.com/.../blob/main/docs/`. **Keep
+  it in step with `README.md`** whenever the README's claims or numbers
+  change. `.nojekyll` (empty) makes Pages serve the files as they are;
+  it must not exist without `index.html`, or the site root is a 404.
 - **`fb2d_server.py`**, **`fb2d_gui.html`** — The older server-backed
   GUI (Flask, port 5001). Same grid drawing, no agent view, lists
   every file in `programs/`. Kept working; `test_fb2d_html.py` uses the

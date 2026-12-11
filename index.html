@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Wikivore: a toy agent that has to work to stay alive</title>
+<meta name="description" content="A self-repairing, self-feeding program on a reversible grid. Because nothing can be erased, every repair must be paid for with zeros, and the agent earns its zeros by eating.">
+<meta property="og:title" content="The Wikivore">
+<meta property="og:description" content="A toy agent that has to work to stay alive: a self-repairing program on a reversible grid, where every repair is paid for with zeros earned by eating.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://spetey.github.io/toy-agent/docs/img/wikivore-agent-view.png">
+<meta name="twitter:card" content="summary_large_image">
+<!--
+  The Wikivore: landing page for the project (served by GitHub Pages at the
+  site's root; also opens straight from the folder).
+  Authored by Claude, v1.0, 2026-12-11.
+
+  This page is a shorter, restyled version of README.md.  When the README's
+  claims change (what the agent does, what is a cheat, the measured lifetime,
+  the soup results), change them here too.  It is one self-contained file:
+  no scripts, no fonts or styles from other sites.
+-->
+<style>
+:root {
+  --bg: #0d1326;
+  --bg-2: #121a33;
+  --panel: #161f3d;
+  --line: #26325c;
+  --text: #e7eaf6;
+  --soft: #b9c0da;
+  --muted: #8c95b5;
+  --brand: #c9a5f5;
+  --blue: #5aa9ff;
+  --orange: #f0a23a;
+  --purple: #b79cf5;
+  --yellow: #d9c94a;
+  --green: #5ad08c;
+  --red: #ff7a6b;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, ui-serif, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+section[id] { scroll-margin-top: 64px; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: var(--sans); font-size: 17px; line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code { font-family: var(--mono); font-size: 0.88em; background: rgba(255,255,255,0.07); padding: 0.1em 0.35em; border-radius: 4px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 28px; }
+.prose { max-width: 44rem; }
+
+/* top bar */
+header.top { position: sticky; top: 0; z-index: 10; background: rgba(13,19,38,0.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+header.top .wrap { display: flex; align-items: center; gap: 22px; height: 54px; }
+header.top .name { font-family: var(--serif); font-size: 19px; color: var(--brand); font-weight: 600; letter-spacing: 0.2px; }
+header.top nav { display: flex; gap: 20px; margin-left: auto; font-size: 14.5px; }
+header.top nav a { color: var(--soft); }
+header.top nav a:hover { color: var(--text); text-decoration: none; }
+header.top nav a.run { color: var(--orange); font-weight: 600; }
+
+/* hero */
+.hero { padding: 76px 0 30px; background: radial-gradient(1100px 420px at 70% -10%, rgba(120,90,220,0.22), transparent 70%); }
+.kicker { font-family: var(--mono); font-size: 12.5px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--orange); margin: 0 0 14px; }
+h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(40px, 6.2vw, 68px); line-height: 1.06; margin: 0 0 20px; letter-spacing: -0.5px; text-wrap: balance; }
+.lead { font-size: clamp(18px, 2.1vw, 21.5px); line-height: 1.55; color: var(--soft); max-width: 43rem; margin: 0 0 14px; }
+.lead b { color: var(--text); font-weight: 600; }
+.buttons { display: flex; flex-wrap: wrap; gap: 12px; margin: 30px 0 0; }
+.btn { display: inline-block; padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 16px; border: 1px solid var(--line); color: var(--text); background: var(--panel); }
+.btn:hover { text-decoration: none; border-color: #3d4d85; background: #1b2548; }
+.btn.primary { background: var(--orange); border-color: var(--orange); color: #241403; }
+.btn.primary:hover { background: #ffb44f; border-color: #ffb44f; }
+.btn small { display: block; font-weight: 400; font-size: 12.5px; opacity: 0.8; margin-top: 1px; }
+
+/* the screenshot */
+figure.shot { margin: 46px 0 0; }
+figure.shot a { display: block; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,0.55); position: relative; }
+figure.shot img { display: block; width: 100%; height: auto; }
+figure.shot a::after {
+  content: "▶  Open the live page"; position: absolute; right: 16px; bottom: 16px;
+  background: rgba(13,19,38,0.88); border: 1px solid var(--orange); color: var(--orange);
+  font-size: 14px; font-weight: 600; padding: 7px 13px; border-radius: 7px;
+}
+figure.shot a:hover::after { background: var(--orange); color: #241403; }
+figcaption { color: var(--muted); font-size: 14.5px; line-height: 1.55; margin: 14px auto 0; max-width: 52rem; }
+figcaption .k { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 2px; vertical-align: -0.05em; margin-right: 0.25em; }
+
+/* sections */
+section { padding: 72px 0 8px; }
+section > .wrap > .tag { font-family: var(--mono); font-size: 12.5px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+h2 { font-family: var(--serif); font-weight: 600; font-size: clamp(28px, 3.6vw, 38px); line-height: 1.15; margin: 0 0 18px; letter-spacing: -0.2px; }
+h3 { font-size: 17.5px; margin: 0 0 6px; color: var(--text); }
+p { margin: 0 0 16px; }
+.soft { color: var(--soft); }
+
+/* the argument */
+ol.steps { list-style: none; margin: 30px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; counter-reset: s; }
+ol.steps li { counter-increment: s; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px 22px 8px 22px; position: relative; }
+ol.steps li::before { content: counter(s); font-family: var(--serif); font-size: 30px; line-height: 1; color: var(--brand); display: block; margin-bottom: 8px; }
+ol.steps li p { color: var(--soft); font-size: 16px; line-height: 1.6; }
+blockquote { margin: 0 0 16px; padding: 2px 0 2px 16px; border-left: 3px solid var(--purple); color: var(--soft); font-family: var(--serif); font-style: italic; font-size: 16px; line-height: 1.55; }
+blockquote cite { display: block; font-family: var(--sans); font-style: normal; font-size: 13.5px; color: var(--muted); margin-top: 6px; }
+
+/* the loop */
+.loop { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px; align-items: center; margin-top: 44px; }
+.loop svg { width: 100%; height: auto; display: block; }
+.loop svg text { font-family: var(--sans); }
+
+/* ideas */
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px 20px 6px; border-top: 3px solid var(--c, var(--line)); }
+.card p { color: var(--soft); font-size: 15.5px; line-height: 1.6; }
+
+/* honesty */
+.two { display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; margin-top: 28px; }
+.two .col { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px 10px; }
+.two h3 { font-size: 13px; letter-spacing: 1.4px; text-transform: uppercase; font-family: var(--mono); font-weight: 600; margin-bottom: 14px; }
+.two .does h3 { color: var(--green); }
+.two .not h3 { color: var(--yellow); }
+.two ul { list-style: none; padding: 0; margin: 0; }
+.two li { position: relative; padding-left: 26px; margin: 0 0 13px; color: var(--soft); font-size: 15.5px; line-height: 1.55; }
+.two li b { color: var(--text); font-weight: 600; }
+.two .does li::before { content: "✓"; position: absolute; left: 0; color: var(--green); font-weight: 700; }
+.two .not li::before { content: "○"; position: absolute; left: 0; color: var(--yellow); }
+
+/* soup table */
+table { width: 100%; border-collapse: collapse; margin: 26px 0 26px; font-size: 15px; line-height: 1.5; }
+th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--mono); font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+td { color: var(--soft); }
+td:first-child { color: var(--text); font-weight: 600; width: 27%; }
+.tablewrap { overflow-x: auto; }
+
+/* links */
+.docs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; }
+.docs a { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px 16px; color: var(--text); }
+.docs a:hover { text-decoration: none; border-color: #3d4d85; background: #1b2548; }
+.docs a b { display: block; font-size: 16.5px; margin-bottom: 3px; }
+.docs a span { color: var(--muted); font-size: 14.5px; line-height: 1.5; display: block; }
+.docs a.run b { color: var(--orange); }
+ul.plain { margin: 18px 0 0; padding-left: 20px; color: var(--soft); }
+ul.plain li { margin-bottom: 8px; }
+ul.plain b { color: var(--text); }
+
+footer { margin-top: 84px; border-top: 1px solid var(--line); background: var(--bg-2); padding: 34px 0 46px; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+footer p { max-width: 50rem; margin-bottom: 10px; }
+footer b { color: var(--soft); }
+
+@media (max-width: 860px) {
+  body { font-size: 16px; }
+  header.top nav a:not(.run):not(.gh) { display: none; }
+  .hero { padding-top: 48px; }
+  ol.steps, .cards, .two, .docs, .loop { grid-template-columns: 1fr; }
+  .loop { gap: 20px; }
+  section { padding-top: 54px; }
+  figure.shot a::after { font-size: 12.5px; padding: 5px 10px; right: 10px; bottom: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <span class="name">The Wikivore</span>
+    <nav>
+      <a href="#why">Why</a>
+      <a href="#ideas">Main ideas</a>
+      <a href="#honest">What is real</a>
+      <a href="#soup">Computational Life</a>
+      <a href="#read">Read more</a>
+      <a class="gh" href="https://github.com/spetey/toy-agent">GitHub</a>
+      <a class="run" href="fb2d.html">▶ Run it</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<div class="hero">
+  <div class="wrap">
+    <p class="kicker">A digital Deacon autogen</p>
+    <h1>A toy agent that has to work to stay alive</h1>
+    <p class="lead">The Wikivore is a block of code on a noisy grid. Random bit flips corrupt it, and it repairs itself. But the grid's physics is <b>reversible</b>: no operation can erase information. So the agent cannot simply overwrite a bad bit with a good one.</p>
+    <p class="lead">Every repair has to be paid for with a cell known to hold zero, and the agent earns those zeros by compressing structured data in its environment. <b>It has to eat, it has to excrete, and if the food runs out it dies.</b></p>
+    <p class="lead">Nothing called "energy" is built in. The need to eat follows from one fact about the substrate: information is conserved.</p>
+    <div class="buttons">
+      <a class="btn primary" href="fb2d.html">▶ Run the agent in your browser<small>one page, nothing to install; press "Run the demo"</small></a>
+      <a class="btn" href="#why">Read the argument<small>five minutes</small></a>
+      <a class="btn" href="https://github.com/spetey/toy-agent">Code and docs<small>on GitHub</small></a>
+    </div>
+
+    <figure class="shot">
+      <a href="fb2d.html" title="Open the live page">
+        <img src="docs/img/wikivore-agent-view.png" width="2880" height="1800"
+             alt="The Wikivore running in the browser workbench. Two copies of the same program are stacked, A above B. A panel on the right reports what each copy is doing, how many zeros and how much food it has, and how many repairs and meals it has made.">
+      </a>
+      <figcaption>The agent under noise, 215,000 steps in. Two copies of one program, A above B, each scanning and repairing the other.
+        <span class="k" style="background:var(--yellow)"></span>Yellow cells hold a flipped bit that the other copy has not reached yet; the blue ring is that copy's "eye", checking one cell.
+        On each copy's bottom row, <span class="k" style="background:var(--orange)"></span>orange cells are food and <span class="k" style="background:#2f5fa8"></span>blue 0s are zeros waiting to be spent. Everything shown can be run backward, noise included.</figcaption>
+    </figure>
+  </div>
+</div>
+
+<section id="why">
+  <div class="wrap">
+    <p class="tag">Why build this</p>
+    <h2>An experiment in the philosophy of agency</h2>
+    <p class="prose soft">What kind of physical system has goals of its own? The question matters for AI safety, where the difference between a tool and an agent matters a great deal, and we do not have a precise answer. The Wikivore is an attempt to build the simplest digital thing that maintains itself by its own work, and to see what the attempt teaches. The argument, briefly:</p>
+
+    <ol class="steps">
+      <li>
+        <h3>Agents are organized, and organization is low entropy</h3>
+        <p>In a world where total entropy does not decrease, anything organized is always at risk of losing its organization. To persist it has to do work, and to do work it has to find low entropy in its environment. This is Schrödinger's old point that life "feeds upon negative entropy".</p>
+      </li>
+      <li>
+        <h3>Most artificial life gets this for free</h3>
+        <p>Ordinary digital substrates allow irreversible operations such as overwriting a cell. Landauer showed that erasing a bit costs at least <i>kT</i> ln 2 of energy, so a substrate with free erasure quietly supplies its creatures with unlimited free energy. Self-repair and self-reproduction are exactly the operations that need erasure.</p>
+        <blockquote>… the production of computer code is entirely parasitic on the physical work done by the computer mechanism.<cite>Terrence Deacon, <i>Incomplete Nature</i></cite></blockquote>
+      </li>
+      <li>
+        <h3>A reversible substrate keeps the books honest</h3>
+        <p>If every step of the world can be run backward, nothing is ever erased, only moved. Error correction maps many bad states to one good state, so the information about <i>which</i> error occurred has to go somewhere. The agent swaps it into a cell it trusts to be zero. Trusted zeros are the scarce resource, the digital analog of free energy, and compressible data is where new zeros come from.</p>
+      </li>
+      <li>
+        <h3>The result is a closed loop of dependence</h3>
+        <p>The code runs the metabolism; the metabolism produces zeros; the zeros pay for error correction; error correction maintains the code. The organization persists <i>because of</i> the work it does, and it does the work <i>because</i> it would otherwise degrade.</p>
+      </li>
+    </ol>
+
+    <div class="loop">
+      <svg viewBox="0 0 560 400" role="img" aria-label="Diagram of the loop: code runs the metabolism, the metabolism produces known zeros, the zeros pay for the immune system, and the immune system repairs the code. Noise degrades the code, compressible data feeds the metabolism, and the immune system excretes garbage bits.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#aab3d6"/></marker>
+          <marker id="ahd" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6f7aa3"/></marker>
+        </defs>
+        <!-- the four parts -->
+        <g font-size="16" font-weight="600" text-anchor="middle">
+          <rect x="200" y="46" width="160" height="62" rx="10" fill="#1b2548" stroke="#b79cf5" stroke-width="2"/>
+          <text x="280" y="73" fill="#e7eaf6">Code</text>
+          <text x="280" y="94" font-size="12.5" font-weight="400" fill="#b9c0da">the organization</text>
+
+          <rect x="388" y="170" width="160" height="62" rx="10" fill="#1b2548" stroke="#f0a23a" stroke-width="2"/>
+          <text x="468" y="197" fill="#e7eaf6">Metabolism</text>
+          <text x="468" y="218" font-size="12.5" font-weight="400" fill="#b9c0da">compresses food</text>
+
+          <rect x="200" y="294" width="160" height="62" rx="10" fill="#1b2548" stroke="#5aa9ff" stroke-width="2"/>
+          <text x="280" y="321" fill="#e7eaf6">Known zeros</text>
+          <text x="280" y="342" font-size="12.5" font-weight="400" fill="#b9c0da">the fuel</text>
+
+          <rect x="12" y="170" width="160" height="62" rx="10" fill="#1b2548" stroke="#5ad08c" stroke-width="2"/>
+          <text x="92" y="197" fill="#e7eaf6">Immune system</text>
+          <text x="92" y="218" font-size="12.5" font-weight="400" fill="#b9c0da">error correction</text>
+        </g>
+        <!-- the loop -->
+        <g fill="none" stroke="#aab3d6" stroke-width="2" marker-end="url(#ah)">
+          <path d="M362,84 C420,96 452,124 462,166"/>
+          <path d="M462,236 C452,278 420,306 364,320"/>
+          <path d="M198,320 C140,306 108,278 98,236"/>
+          <path d="M98,166 C108,124 140,96 196,84"/>
+        </g>
+        <g font-size="13" fill="#aab3d6" text-anchor="middle">
+          <text x="396" y="140">runs</text>
+          <text x="392" y="272">produces</text>
+          <text x="166" y="272">pay for</text>
+          <text x="166" y="140">repairs</text>
+        </g>
+        <!-- the outside world -->
+        <g fill="none" stroke="#6f7aa3" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#ahd)">
+          <path d="M280,10 L280,42"/>
+          <path d="M536,116 L500,166"/>
+          <path d="M60,236 L26,300"/>
+        </g>
+        <g font-size="13" fill="#8c95b5">
+          <text x="290" y="24">noise degrades it</text>
+          <text x="556" y="106" text-anchor="end">compressible data</text>
+          <text x="6" y="322">garbage bits</text>
+          <text x="6" y="339">excreted</text>
+        </g>
+      </svg>
+      <div>
+        <p class="soft">That is at least a step toward what Deacon calls an <b style="color:var(--text)">autogen</b>: a system whose parts each supply the conditions the others need, so that the whole maintains itself far from equilibrium. On his account, this reciprocal self-maintenance is where goal-directedness first enters the natural world.</p>
+        <p class="soft">Dennett called artificial life "the creation and testing of elaborate thought experiments, kept honest by requirements that could never be imposed on the naked mind of a human thinker acting alone." Reversibility is one more requirement to keep the thought experiment honest.</p>
+        <p><a href="https://github.com/spetey/toy-agent/blob/main/docs/philosophy.md">The longer version, including where the analogy to Deacon is strained →</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="ideas">
+  <div class="wrap">
+    <p class="tag">The main ideas</p>
+    <h2>What the agent is made of</h2>
+    <div class="cards">
+      <div class="card" style="--c:var(--blue)">
+        <h3>Zeros are fuel</h3>
+        <p>A known zero is a place to put information you need to get rid of. Computing dirties zeros; dirty cells are excreted as garbage; new zeros come from compressing redundant data. The agent must not eat where it excretes.</p>
+      </div>
+      <div class="card" style="--c:var(--purple)">
+        <h3>Valid everywhere</h3>
+        <p>Every possible cell value is a legal instruction or a no-op, so every possible grid is a running program. A bit flip never crashes the world. It changes what the agent is. Nothing outside the grid protects it.</p>
+      </div>
+      <div class="card" style="--c:var(--yellow)">
+        <h3>Redundancy at three levels</h3>
+        <p>Each cell is an error-correcting codeword, so one flipped bit can be found and fixed. Each instruction still runs correctly with one flipped bit, which buys time. And the organism is two copies of one program, each able to restore the other.</p>
+      </div>
+      <div class="card" style="--c:var(--green)">
+        <h3>An immune system needs a boundary</h3>
+        <p>Each copy sweeps an "interoceptor" over the other's code, checking every cell. It has to tell <i>self</i> from environment, or it would wander off and "repair" the world. Boundaries are marked cells the program tests for.</p>
+      </div>
+      <div class="card" style="--c:var(--orange)">
+        <h3>Hunger</h3>
+        <p>Even with no errors to fix, checking boundaries costs zeros. In a quiet world an agent that ate only after repairs would starve. A countdown sends it to eat every so often, whether or not it has repaired anything.</p>
+      </div>
+      <div class="card" style="--c:var(--red)">
+        <h3>Reversible below, irreversible above</h3>
+        <p>Every step can be undone exactly. Yet at the level where one sees "an agent fixing itself", information is lost and entropy rises. The second law shows up through coarse-graining, as it does in physics.</p>
+      </div>
+    </div>
+    <p style="margin-top:24px"><a href="https://github.com/spetey/toy-agent/blob/main/docs/agent.md">How the agent does these things →</a> &nbsp;·&nbsp; <a href="https://github.com/spetey/toy-agent/blob/main/docs/fb2d.md">The language it is written in →</a></p>
+  </div>
+</section>
+
+<section id="honest">
+  <div class="wrap">
+    <p class="tag">Thermodynamic honesty</p>
+    <h2>What is real and what is a cheat</h2>
+    <p class="prose soft">The point of the project is to stop getting things for free, so here is what the current agent does and does not earn for itself.</p>
+    <div class="two">
+      <div class="col does">
+        <h3>It really does</h3>
+        <ul>
+          <li>detect and repair every single-bit error in its own code, and every double-bit error that the partner copy can supply;</li>
+          <li>pay for each repair in zeros, and produce those zeros itself by compressing its food;</li>
+          <li>run on physics in which every step, including the noise, is exactly reversible.</li>
+        </ul>
+      </div>
+      <div class="col not">
+        <h3>It does not yet</h3>
+        <ul>
+          <li><b>find its own food.</b> A "free food" switch refills the food row from outside and carries the garbage away, like the sun and the night sky. Without it the agent starves.</li>
+          <li><b>digest anything interesting.</b> Food is runs of identical cells. Compressing something like Wikipedia, as the name hopes, is a distant goal.</li>
+          <li><b>survive noise everywhere.</b> Noise hits the code, not the working cells, the food row, or the pointer positions.</li>
+          <li><b>live forever.</b> At 300 flips per million steps it survives a median of about 2.9 million steps, absorbing several hundred flips, before some corruption derails it.</li>
+          <li><b>reproduce, or arise by itself.</b> It is hand-designed. This is a project about self-maintenance, not the origin of life.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="soup">
+  <div class="wrap">
+    <p class="tag">Relation to "Computational Life"</p>
+    <h2>When copying is not free, replicators do not appear</h2>
+    <p class="prose soft">The Wikivore's language descends from BFF, the Brainfuck-like language of Agüera y Arcas et al., <a href="https://arxiv.org/abs/2406.19108">"Computational Life"</a> (2024), in which self-replicators emerge from a soup of random programs and take over. We ran the same experiment on a reversible sibling of BFF, using the authors' own code for the baseline.</p>
+    <div class="tablewrap">
+    <table>
+      <thead><tr><th>Soup</th><th>BFF</th><th>Reversible language</th></tr></thead>
+      <tbody>
+        <tr><td>Random programs</td><td>2 of 8 runs made the transition to replicators, in line with the paper</td><td>Nothing, in any of 6 runs: every program stays unique</td></tr>
+        <tr><td>Plus 10% to 75% all-zero programs</td><td>not run</td><td>No replicator ever detected; random programs write into the all-zero ones and halve their number within 4 to 12 epochs</td></tr>
+        <tr><td>1% hand-written replicators added</td><td>Take over 81% to 93% of the soup</td><td>Extinct within 350 epochs in every run</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="prose soft">In BFF a copy overwrites its destination, so a replicator can turn any neighbour into itself. A reversible copy only reproduces the source in cells that are already zero. So a reversible replicator needs zeros, and zeros are what random programs spoil first. In the original paper zeros were a poison; here they are the food, and everything eats them.</p>
+    <p class="prose soft">The caveats matter: the tested replicator was hand-written and fragile, and the zeros were all supplied at the start. A steady inflow of zeros was not tried and is the open question. <a href="https://github.com/spetey/toy-agent/blob/main/docs/fb1d-soup-summary.md">A short account →</a></p>
+  </div>
+</section>
+
+<section id="read">
+  <div class="wrap">
+    <p class="tag">Go further</p>
+    <h2>Run it, learn it, read the details</h2>
+    <div class="docs">
+      <a class="run" href="fb2d.html"><b>▶ The agent, live</b><span>The two-dimensional workbench. Press "Run the demo", then try playing it backward.</span></a>
+      <a href="https://github.com/spetey/toy-agent/blob/main/docs/tutorial-fb2d.md"><b>A hands-on tutorial</b><span>The language in seven tiny programs you step through in the browser. About half an hour.</span></a>
+      <a href="https://github.com/spetey/toy-agent/blob/main/docs/philosophy.md"><b>The philosophy</b><span>Agency and entropy, Landauer, Deacon's autogen, and where the analogy is strained.</span></a>
+      <a href="https://github.com/spetey/toy-agent/blob/main/docs/agent.md"><b>How the agent works</b><span>Anatomy, the immune cycle, the stomach and its zero budget, metabolism, hunger, lifetimes.</span></a>
+      <a href="https://github.com/spetey/toy-agent/blob/main/docs/fb2d.md"><b>The language, fb2d</b><span>Reversible, valid everywhere, two-dimensional: what those demand of a programming language.</span></a>
+      <a href="https://github.com/spetey/toy-agent/blob/main/docs/turing-completeness.md"><b>Proofs of universality</b><span>Human-readable proofs that both languages are Turing-complete, with tested compilers.</span></a>
+      <a href="fb1d.html"><b>The one-dimensional agent</b><span>A sibling language on a tape, with its own agent and workbench.</span></a>
+      <a href="https://github.com/spetey/toy-agent/blob/main/docs/roadmap.md"><b>Where it is going</b><span>Noise everywhere, replication, discovered boundaries, better compression, many agents.</span></a>
+      <a href="https://github.com/spetey/toy-agent#readme"><b>Everything else</b><span>The full README, the instruction set, the project's history, and the code.</span></a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><b>Who made this.</b> The project, its philosophical argument and its design decisions are Steve's. This page and the project's documentation were written by Claude, Anthropic's AI model, working with him; where they state the philosophy they draw on his notes, talks and drafts. Most of the code was written by Claude too. The proofs and measurements are checked by test scripts in the repository, not by an independent human referee.</p>
+    <p>The one-dimensional reversible design is Aram Ebtekar's, worked out with ChatGPT. The current instruction fetch rule was contributed by Martin Biehl. An early instruction-register idea is Sam Eisenstat's. The code is under the GNU GPL, version 3. <a href="https://github.com/spetey/toy-agent">github.com/spetey/toy-agent</a></p>
+  </div>
+</footer>
+
+</body>
+</html>
