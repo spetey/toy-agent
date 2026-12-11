@@ -464,14 +464,28 @@ This is research software and changes often. The instruction set has
 grown by accretion (each instruction was added to meet a need) and is
 larger than it has to be.
 
-The instruction-register idea in `docs/sams-ir-idea.text` is Sam
-Eisenstat's. The current instruction fetch rule was contributed by
-Martin Biehl. The one-dimensional reversible design is Aram Ebtekar's,
-found with ChatGPT. The documentation and most of the code were written
-by Claude (Anthropic), in Claude Code, at Steve's direction.
+**People.** Steve has worked closely on this project with John
+Wentworth and Aram Ebtekar, and owes a good deal to them in coming to
+understand the theory. He has also benefitted from collaboration with
+Sahil, Abram Demski and Sam Eisenstat, all formerly of the agent
+foundations team at the Machine Intelligence Research Institute, from
+Mateusz Bagiński, and from comments at the Agent Foundations Workshop
+2026 at Carnegie Mellon University. The name "Wikivore" is due to
+David Lorell.
+
+**Particular contributions.** The one-dimensional reversible design is
+Aram Ebtekar's, found with ChatGPT. The current instruction fetch rule
+was contributed by Martin Biehl. The instruction-register idea in
+`docs/sams-ir-idea.text` is Sam Eisenstat's. The documentation and
+most of the code were written by Claude (Anthropic), in Claude Code,
+at Steve's direction.
 
 **Funding.** Steve's work on this project was supported by a grant
 from Coefficient Giving.
+
+**Talk.** Steve presented the project at the Symposium on Algorithmic
+Information Theory and Machine Learning (Oxford, July 2026):
+[video](https://youtu.be/Cijrj3PWgG4).
 
 Works the project leans on:
 

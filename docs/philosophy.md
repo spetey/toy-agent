@@ -292,6 +292,12 @@ The same experiment on a reversible language produced none, because a
 reversible copy needs zeros and random programs spoil them first; the
 README says more, and how the two projects relate.
 
+## A talk
+
+Steve presented this argument and the agent at the Symposium on
+Algorithmic Information Theory and Machine Learning (Oxford, July
+2026): [video](https://youtu.be/Cijrj3PWgG4).
+
 ## References
 
 - Aguilera, M. and Barandiaran, X. E. (2024). Thermina: A minimal
