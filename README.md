@@ -470,6 +470,9 @@ Martin Biehl. The one-dimensional reversible design is Aram Ebtekar's,
 found with ChatGPT. The documentation and most of the code were written
 by Claude (Anthropic), in Claude Code, at Steve's direction.
 
+**Funding.** Steve's work on this project was supported by a grant
+from Coefficient Giving.
+
 Works the project leans on:
 
 - Terrence Deacon, *Incomplete Nature: How Mind Emerged from Matter*
