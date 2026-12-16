@@ -102,7 +102,11 @@ fb2d is a 2D reversible esoteric language where:
   beyond a wall row of its copy. Watch counts run backward with the
   world. Toolbar "Timescale" buttons step / check / sweep (keys 1 2 3;
   internally `unit` = round / check / sweep; "lap" without anatomy) set
-  what the arrows and Play move by; "previous" / "next" on the Events
+  what the arrows and Play move by (a check unit also ends when another
+  copy is home for the second time while the followed one is still
+  away on a repair or meal: `atMark`, `r.seen`; going backward the run
+  overshoots to the partner's previous visit and comes forward again,
+  `r.cand`, so backward units stop exactly where forward ones do); "previous" / "next" on the Events
   list (`,` and `.`) run to the neighbouring flip, repair or meal.
   Rings (`drawRings`) cover the last 400 rounds when paused, 1.5 s of
   play when playing, at most 6. The world bar shows Food only for
@@ -129,7 +133,8 @@ fb2d is a 2D reversible esoteric language where:
   A jump that finds its event sets the timescale to step (`r.hit` in
   `frame`; Steve asked for this). "Hover box" (bottom bar, key `H`,
   `setHover`) turns the pointer tooltip off for pointing during a
-  talk; `cellInfo` in the bottom bar still names the cell.
+  talk; `cellInfo` in the bottom bar still names the cell. "Run the
+  demo" turns it off without saving that to localStorage.
   Noise events carry `multi` (the cell then has two or more wrong
   bits). Seed 8: first double flip at round 453,766, eye about to
   reach it at 482,377. Seed 8: copy B dies at round 13,372,715

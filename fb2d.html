@@ -305,7 +305,7 @@ button.mini { background: #533483; color: #e0e0e0; border: none; border-radius: 
 <div id="side">
   <h3 id="exTitle"></h3>
   <div id="exDesc"></div>
-  <button id="btnDemo" style="display:none;">&#x25B6; Run the demo</button>
+  <button id="btnDemo" style="display:none;" title="Start again from round 0 with this example's demo noise, and play at 20 checks per second. Also turns off the hover box (H, or the checkbox in the bottom bar, turns it on again).">&#x25B6; Run the demo</button>
   <div id="copies"></div>
   <h4>The world</h4>
   <div id="worldCard" class="statline"></div>
@@ -1983,11 +1983,46 @@ let playing = false;           // true while a run is in progress
 let playDirection = 1;
 let rateEMA = 0;               // measured rounds per second
 
-function atMark() {
+// Bit j is set when pointer j is at its home cell and heading (dead copies left out).
+function homeMask() {
+  const sim = world.sim, ips = sim.ips;
+  let m = 0;
+  for (let j = 0; j < ips.length; j++) {
+    const ip = ips[j], h = watch.home[j];
+    if (h && ip.ip_row * sim.cols + ip.ip_col === h.flat && ip.ip_dir === h.dir && !(watch.escaped[j] >= 0)) m |= 1 << j;
+  }
+  return m;
+}
+// Is this the end of a unit?  A check normally ends when the followed copy is
+// back at the top of its program.  While that copy is away on a repair or a
+// meal, which can last many checks of its partner, the unit also ends each
+// time the partner finishes a check of its own: r.seen holds the copies that
+// have been home since the unit began, and a copy home for the second time has
+// done a whole check in it.  So no eye moves more than one cell in one unit.
+// Put another way, a partner's home visit is a stop when the followed copy has
+// not been home since the partner's previous one.  Going backward that is only
+// known at the previous one, so the run goes back that far (r.cand = the visit
+// in question) and, if the followed copy did not turn up, forward again to it.
+// Backward units therefore stop exactly where forward ones do.
+function atMark(r) {
   const sim = world.sim, i = sim.activeIp, ip = sim.ips[i], h = watch.home[i];
   if (!h) return true;
-  if (ip.ip_row * sim.cols + ip.ip_col !== h.flat || ip.ip_dir !== h.dir) return false;
-  return unit !== 'sweep' || ip.ix === h.ix;
+  if (ip.ip_row * sim.cols + ip.ip_col === h.flat && ip.ip_dir === h.dir) {
+    if (unit === 'sweep') return ip.ix === h.ix;
+    // backward, with both copies home at once: the partner's later visit is a stop after all
+    if (r.dir < 0 && r.cand >= 0 && (homeMask() & r.candMask)) while (world.round < r.cand) world.forward();
+    r.cand = -1;
+    return true;
+  }
+  if (unit !== 'check' || !anatomy) return false;
+  const m = homeMask();
+  if (!m) return false;
+  if (r.dir > 0) { const again = m & r.seen; r.seen |= m; return again !== 0; }
+  if (r.cand < 0) { r.cand = world.round; r.candMask = m; return false; }
+  if (!(m & r.candMask)) return false;
+  while (world.round < r.cand) world.forward();
+  r.cand = -1;
+  return true;
 }
 
 // Runs to the next event.  Which events stop one: 'damage' = an eye about to
@@ -2037,11 +2072,12 @@ function advanceUnit(r, deadline) {
   const cap = r.untilEvent ? EVENT_CAP : UNIT_CAP;
   for (;;) {
     for (let n = 0; n < 256; n++) {
+      if (r.progress === 0) { r.seen = homeMask(); r.cand = -1; }
       if (r.dir > 0) world.forward();
       else { if (world.round <= 0) return 'end'; world.backward(); }
       r.progress++;
       if (r.untilEvent) { if (eventHit(r)) { r.progress = 0; r.hit = true; return 'done'; } }
-      else if (atMark()) { r.progress = 0; return 'done'; }
+      else if (atMark(r)) { r.progress = 0; return 'done'; }
       if (r.progress >= cap) { r.progress = 0; return r.untilEvent ? 'end' : 'done'; }
     }
     if (performance.now() >= deadline) return 'more';
@@ -2159,7 +2195,7 @@ function unitHints() {
   const about = (n, least) => n >= least ? ` About ${fmt(world.round / n)} rounds each so far, repairs and meals included.` : '';
   const t = {
     round: 'One round: every instruction pointer takes one step. (1)',
-    check: (anatomy ? 'One check: the followed copy runs one cycle of its program and examines one cell of its partner.'
+    check: (anatomy ? 'One check: the followed copy runs one cycle of its program and examines one cell of its partner. While it is away on a repair or a meal, each check of its partner counts instead.'
                     : 'One lap: until the followed pointer is back at its starting cell and heading.') + about(laps, 10) + ' (2)',
     sweep: (anatomy ? 'One sweep: until the followed copy has examined its whole partner and its eye is back where it started.'
                     : 'One sweep: until the pointer is back at its start with IX on its starting cell too.') + about(sweeps, 2) + ' (3)',
@@ -2533,9 +2569,9 @@ function drawBeltSlot(belt, slot, kind, px, py, cs, headsAt, nIps, showText, mai
 // The box of details that follows the pointer over the grid.  Off for
 // pointing at cells while talking; the bottom bar still names the cell.
 let hoverOn = true;
-function setHover(on) {
+function setHover(on, keep = true) {             // keep: remember the choice for the next visit
   hoverOn = on;
-  try { localStorage.setItem('fb2d.hover', on ? '1' : '0'); } catch (e) { /* no storage */ }
+  if (keep) try { localStorage.setItem('fb2d.hover', on ? '1' : '0'); } catch (e) { /* no storage */ }
   document.getElementById('hoverInfo').checked = on;
   document.getElementById('canvasWrap').classList.toggle('nohover', !on);
 }
@@ -3118,6 +3154,9 @@ async function runDemo() {
   // the first flip would be minutes away.)
   speed = SPEED_DEFAULT;
   setUnit(anatomy ? 'check' : 'round');
+  // a demo is for watching and pointing at: no box following the pointer.
+  // Not remembered, so the next visit has the hover box as it was left (H).
+  setHover(false, false);
   refreshAll();
   togglePlay(1);
 }

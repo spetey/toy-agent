@@ -129,7 +129,7 @@ newest one.
 | … onto a cell with two flips: ◂ ▸ | `Shift` + `D`, `D` | The same, for a cell with two or more flipped bits. In the Events list these visits, and the flips that caused them, are in red |
 | a death: ◂ ▸ | `Shift` + `X`, `X` | Run until a copy dies, that is, until its instruction pointer leaves its body. Forward stops just after, backward just before. The search gives up after 50 million rounds; Space stops it |
 | (after any of the jumps above) | | The timescale is set to step, so the arrows and Play then show what happens next one step at a time. Press `2` or `3` for checks or sweeps again |
-| Hover box (bottom bar) | `H` | Turn the box of details that follows the pointer over the grid on or off. With it off you can point at cells while talking; the right of the bottom bar still names the cell under the pointer |
+| Hover box (bottom bar) | `H` | Turn the box of details that follows the pointer over the grid on or off. With it off you can point at cells while talking; the right of the bottom bar still names the cell under the pointer. "Run the demo" turns it off (for that visit only) |
 | Reset | `R` | Return to round 0 |
 | Noise | `N` | Toggle noise; rate (flips per million rounds), bit type (any, parity, data) and seed are beside it |
 | Food | | Toggle free food: the food row is restocked when food runs low. Offered for copies that eat |
@@ -147,7 +147,10 @@ The three timescales:
 - A **check** is one cycle of the followed copy's program, ending when
   its pointer is back at the top. That is one partner cell examined:
   86 rounds in the narrow agent when the cell is clean, more when the
-  cycle includes a repair or a meal.
+  cycle includes a repair or a meal. A repair or a meal can last many
+  checks of the partner; while the followed copy is away on one, each
+  check the partner finishes counts as the unit instead, so that
+  neither eye moves more than one cell at a time.
 - A **sweep** runs until the copy's eye is also back where it started:
   the whole partner examined. In the narrow agent that is about 660
   checks, some 60,000 rounds.
