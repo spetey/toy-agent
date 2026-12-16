@@ -85,17 +85,55 @@ three examples whose layout the page knows (the two agents and the
 repair-only pair). For other programs the panel shows a card for each
 instruction pointer with its position and next instruction.
 
+### The food row as a conveyor
+
+A copy's food row is a ring of cells, as wide as the grid. EX walks
+east along it, leaving waste behind, and the Food cheat turns that
+waste back into food, which EX meets again one lap later. Drawn cell
+for cell, EX goes round and round.
+
+With **Conveyor** on (the default in agent view) the same ring is
+drawn unrolled from the copy's newest waste cell. That cell keeps a
+fixed place a quarter of the way along the row. Left of it is the
+waste the copy has left behind, fading with age; right of it are the
+zeros it can spend and then the food, in the order EX will come to
+them. Each time the copy makes a cell of waste the row slides one
+place west, and one cell of food comes in at the right. During a meal
+EX walks out east to the food and back.
+
+Three things in this drawing are not cells of the grid. The faded
+waste on the left has already been turned back into food by the cheat
+(only the newest one or two waste cells still exist); that food is
+drawn on the right, where the copy will meet it. A cell marked ⋯
+stands for zeros that are left out so that the food beyond them fits
+in the row. Dark empty places mean no waste yet (left) or no more
+food (right, with the Food cheat off). Hovering says which is which.
+The simulation is the same with Conveyor on or off, and in edit mode
+the row is always drawn as it is.
+
+Now and then a lone grey waste cell sits among the food on the right.
+That is real: the cheat always spares one waste cell, the one in the
+highest column, and after EX has wrapped past column 0 that is not the
+newest one.
+
 ### Controls
 
 | Control | Key | What it does |
 |---------|-----|--------------|
 | Timescale: step, check, sweep | `1` `2` `3` | How far the arrows go, and what Play counts in (see below) |
 | ◀ ▶ | ← → | Back or forward by one unit of the timescale; with Shift, ten |
-| Play, ◀ Play | Space, Shift + Space | Run forward or backward. The slider sets the speed in units of the timescale per second: 20 to begin with, up to "max" |
-| previous, next (on the Events list) | `,` and `.` | Run back to the previous flip, repair or meal, or forward to the next one |
+| Play, ◀ Play | Space, Shift + Space | Run forward or backward. The speed is in units of the timescale per second, 20 to begin with. The slider covers 1 to 200; the box beside it takes any typed speed (Enter applies it), or `max` |
+| go to round (box beside the round counter) | `J` | Type a round number and press Enter to run there, forward or backward, at full speed. `204,000`, `204k` and `1.5M` all work. Space stops it |
+| previous, next (on the Events list) | `,` and `.` | Run back to the previous event or forward to the next one. An event here is an eye about to step onto a damaged cell, a repair, a meal or a death. (For grids without the agent view's anatomy, a flip.) |
+| an eye about to step onto a damaged cell: ◂ ▸ | `Shift` + `A`, `A` | Run until the round in which a copy's eye (IX) steps onto a damaged cell of its partner, and stop just before that step. The next step shows the eye arrive; the repair follows within that check |
+| … onto a cell with two flips: ◂ ▸ | `Shift` + `D`, `D` | The same, for a cell with two or more flipped bits. In the Events list these visits, and the flips that caused them, are in red |
+| a death: ◂ ▸ | `Shift` + `X`, `X` | Run until a copy dies, that is, until its instruction pointer leaves its body. Forward stops just after, backward just before. The search gives up after 50 million rounds; Space stops it |
+| (after any of the jumps above) | | The timescale is set to step, so the arrows and Play then show what happens next one step at a time. Press `2` or `3` for checks or sweeps again |
+| Hover box (bottom bar) | `H` | Turn the box of details that follows the pointer over the grid on or off. With it off you can point at cells while talking; the right of the bottom bar still names the cell under the pointer |
 | Reset | `R` | Return to round 0 |
 | Noise | `N` | Toggle noise; rate (flips per million rounds), bit type (any, parity, data) and seed are beside it |
 | Food | | Toggle free food: the food row is restocked when food runs low. Offered for copies that eat |
+| Conveyor | `B` | Draw each food row as a conveyor (see below). On to begin with; only the drawing changes |
 | Waste | `G` | Toggle waste cleanup: dirty working cells are swapped for zeros from an outside pool. Offered only for copies that cannot eat (the repair-only example) |
 | Agent view: on / off | `V` | The commentary layer on or off |
 | Fit, zoom | `F`, `+` `-`, scroll wheel | Fit the grid to the window, zoom; drag to pan |

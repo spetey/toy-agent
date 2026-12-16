@@ -111,9 +111,41 @@ fb2d is a 2D reversible esoteric language where:
   gets all three. "Run the demo" sets the example's demo noise
   (narrow: 300 per 1M, seed 8, alive past 6M rounds; seed 42 breaks
   near round 204,000) and plays at 20 checks per second. Every example
-  loads at 20 units of the timescale per second (`SPEED_DEFAULT`, the
-  slider position of exactly 20; Steve found faster defaults too
-  fast). On the bare grid, nonzero data cells are drawn as their
+  loads at 20 units of the timescale per second (`SPEED_DEFAULT`; Steve
+  found faster defaults too fast). `speed` is the truth: the box
+  `speedInput` takes any typed speed or `max`, the slider picks one of
+  `SPEED_STOPS` (1 to 200). The `gotoRound` box (key `J`) runs to a
+  typed round number in either direction (`goToRound`, a run with
+  `rounds: true`). Event jumps (2026-12-15, `eventHit` / `stopsAt`):
+  `Watch` pushes an `arrive` event when a copy first executes `I` with
+  its eye on a damaged cell of its partner (once per visit; `bits` =
+  flipped bits). The eye moves on the first step of a check, so a run
+  to an `arrive` backs up to the round in which IX steps onto the
+  cell: "an eye about to step onto a damaged cell" (`A`, `Shift+A`),
+  "onto a cell with two flips" (`D`, `Shift+D`), and the Events list's
+  previous / next (`,` `.`: arrive, repair, meal, death; flips only
+  without anatomy). "a death" (`X`, `Shift+X`) runs to an `escape`
+  event. `navSkip` keeps the next run from stopping at the same visit.
+  A jump that finds its event sets the timescale to step (`r.hit` in
+  `frame`; Steve asked for this). "Hover box" (bottom bar, key `H`,
+  `setHover`) turns the pointer tooltip off for pointing during a
+  talk; `cellInfo` in the bottom bar still names the cell.
+  Noise events carry `multi` (the cell then has two or more wrong
+  bits). Seed 8: first double flip at round 453,766, eye about to
+  reach it at 482,377. Seed 8: copy B dies at round 13,372,715
+  (about 11 s of searching from the first double flip). Seed 42: copy A
+  dies at round 203,841.
+  **Conveyor** (2026-12-15, button and key `B`, on by default, for
+  copies that eat, never in edit mode): `beltLayout` redraws each food
+  row unrolled from the copy's newest waste cell (the "front"), which
+  sits a quarter of the way along: waste to its left, then zeros, then
+  food. It is a drawing only; the row is still a ring and the engine
+  is unchanged except for `World.recycled` (per row, how many waste
+  cells the Food cheat has turned into food), which says how many
+  "ghost" waste slots to draw left of the front. Ghost slots, the fold
+  (⋯, zeros left out so the food fits) and empty slots are not grid
+  cells; `belts` maps a food row to its slot table, which the render
+  loop and the hover tooltip both use. Details in `docs/gui.md`. On the bare grid, nonzero data cells are drawn as their
   payload number. `?load=name` opens an example.
 - **`embed_fb2d_examples.py`** — Writes the examples block of
   `fb2d.html`: the grouped menu (`MENU`: 14 grids with labels,

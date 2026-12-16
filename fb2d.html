@@ -36,6 +36,7 @@ body { font-family: 'SF Mono', 'Menlo', 'Consolas', monospace; background: #1a1a
 #btnNoise.active { background: #e17055; }
 #btnExCleanup.active { background: #00b894; }
 #btnFreeFood.active { background: #fdcb6e; color: #2d3436; }
+#btnBelt.active { background: #b9770e; color: #fff; }
 #btnAgentView.active { background: #2e86de; }
 .seg { display: inline-flex; }
 .seg button { border-radius: 0; margin: 0; border-right: 1px solid rgba(0,0,0,0.35); }
@@ -45,7 +46,12 @@ body { font-family: 'SF Mono', 'Menlo', 'Consolas', monospace; background: #1a1a
 button.mini { background: #533483; color: #e0e0e0; border: none; border-radius: 4px; cursor: pointer; padding: 1px 7px; font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: normal; margin-left: 4px; }
 #stepDisplay { font-size: 13px; min-width: 108px; text-align: center; color: #ddd; }
 #speedSlider { width: 72px; accent-color: #533483; }
-#speedLabel { font-size: 11px; color: #999; min-width: 84px; }
+#speedLabel { font-size: 11px; color: #999; min-width: 52px; }
+.tbar input[type=text] { background: #0f3460; color: #e0e0e0; border: 1px solid #533483; border-radius: 3px; padding: 2px 4px; font-size: 12px; text-align: right; font-family: inherit; }
+.tbar input[type=text]:focus { outline: none; border-color: #c9a5f5; }
+#speedInput { width: 42px; }
+#gotoRound { width: 84px; }
+#gotoRound::placeholder { color: #7f88a8; text-align: center; }
 .lbl { color: #aaa; font-size: 11px; }
 
 #status { display: flex; align-items: center; gap: 16px; padding: 4px 12px; background: #16213e; border-bottom: 1px solid #0f3460; font-size: 12px; flex-wrap: wrap; }
@@ -93,6 +99,9 @@ button.mini { background: #533483; color: #e0e0e0; border: none; border-radius: 
 .ev:hover { background: #222c4d; }
 .ev .k { color: #6f7896; text-align: right; }
 .ev-noise .t { color: #ff8f7a; }
+.ev-arrive .t { color: #7fb6ff; }
+.ev-multi .t { color: #ff4d4d; font-weight: 600; }
+#doubleNav { font-size: 11px; color: #8a93b3; margin: -1px 0 5px; line-height: 1.9; }
 .ev-repair .t { color: #6fe39a; }
 .ev-meal .t { color: #f3c969; }
 .ev-refill .t { color: #8a93b3; }
@@ -106,6 +115,7 @@ button.mini { background: #533483; color: #e0e0e0; border: none; border-radius: 
 #bottomBar input[type=radio] { accent-color: #533483; }
 #cellInfo { margin-left: auto; color: #888; min-width: 200px; text-align: right; }
 
+#canvasWrap.nohover #tooltip { display: none !important; }
 #tooltip { position: absolute; background: #222; color: #e0e0e0; border: 1px solid #533483; padding: 4px 8px; border-radius: 4px; font-size: 11px; pointer-events: none; display: none; z-index: 100; white-space: pre; }
 
 /* More menu */
@@ -195,9 +205,11 @@ button.mini { background: #533483; color: #e0e0e0; border: none; border-radius: 
   <button id="btnForward" title="Forward by one unit of the timescale (Right; Shift for ten)">&#x25B6;</button>
   <button id="btnPlayBack" title="Play backwards (Shift+Space)">&#x25C0; Play</button>
   <button id="btnPlay" title="Play / pause (Space)">&#x25B6; Play</button>
-  <input type="range" id="speedSlider" min="0" max="100" value="19" title="Speed, in units of the timescale per second">
+  <input type="range" id="speedSlider" min="0" max="20" step="1" value="10" title="Speed: 1 to 200 units of the timescale per second">
+  <input type="text" id="speedInput" value="20" inputmode="decimal" autocomplete="off" title="Speed, in units of the timescale per second. Type a number and press Enter. More than the slider's 200 is allowed, and so is max.">
   <span id="speedLabel"></span>
   <span id="stepDisplay">Round 0</span>
+  <input type="text" id="gotoRound" placeholder="go to round" inputmode="numeric" autocomplete="off" title="Type a round number and press Enter to go there, forward or backward (J). 204,000 and 204k and 1.5M all work.">
   <span class="spacer"></span>
   <button id="btnAgentView" class="active" title="Click to switch the agent view (organs, gauges, events) on or off (V)">Agent view: on</button>
   <button id="btnModeToggle" title="Edit the grid (E)">&#x270E; Edit</button>
@@ -222,6 +234,7 @@ button.mini { background: #533483; color: #e0e0e0; border: none; border-radius: 
   </span>
   <button id="btnFreeFood" title="Cheat: restock the food row when it runs low">&#x1F354; Food</button>
   <span id="freeFoodStats" style="color:#fdcb6e; font-size:11px; display:none;">bite <input id="freeFoodBite" type="number" min="1" max="99" value="15" style="width:38px; color:#fdcb6e;" title="Cells per run of identical food"></span>
+  <button id="btnBelt" title="Draw each food row as a conveyor: waste left behind on the left, zeros and food coming from the right (B). Only the drawing changes: the row is still a ring of cells, and the run is the same.">Conveyor</button>
   <button id="btnExCleanup" title="Cheat: take garbage away and supply zeros (G). For the repair-only examples.">&#x267B; Waste</button>
   <span id="exCleanupStats" style="color:#55efc4; font-size:11px; display:none;"></span>
   <span class="spacer"></span>
@@ -297,9 +310,18 @@ button.mini { background: #533483; color: #e0e0e0; border: none; border-radius: 
   <h4>The world</h4>
   <div id="worldCard" class="statline"></div>
   <h4>Events
-    <button id="btnPrevEvent" class="mini" title="Run backward to the previous flip, repair or meal (,)">&#x25C2; previous</button>
-    <button id="btnNextEvent" class="mini" title="Run forward until the next flip, repair or meal (.)">next &#x25B8;</button>
+    <button id="btnPrevEvent" class="mini" title="Run backward to the previous time an eye was about to step onto a damaged cell, or to the previous repair, meal or death (,)">&#x25C2; previous</button>
+    <button id="btnNextEvent" class="mini" title="Run forward until an eye is about to step onto a damaged cell, or until the next repair, meal or death (.)">next &#x25B8;</button>
     <span style="text-transform:none; letter-spacing:0; font-weight:normal;">or click one to find it</span></h4>
+  <div id="doubleNav">an eye about to step onto a damaged cell:
+    <button id="btnPrevDamage" class="mini" title="Run backward to the previous time an eye was about to step onto a damaged cell (Shift+A)">&#x25C2;</button>
+    <button id="btnNextDamage" class="mini" title="Run forward until an eye is about to step onto a damaged cell (A)">&#x25B8;</button><br>
+    &hellip; onto a cell with two flips:
+    <button id="btnPrevDouble" class="mini" title="Run backward to the previous time an eye was about to step onto a cell with two or more flipped bits (Shift+D)">&#x25C2;</button>
+    <button id="btnNextDouble" class="mini" title="Run forward until an eye is about to step onto a cell with two or more flipped bits (D)">&#x25B8;</button><br>
+    a death (a copy's pointer leaves its body):
+    <button id="btnPrevDeath" class="mini" title="Run backward to just before the previous death (Shift+X)">&#x25C2;</button>
+    <button id="btnNextDeath" class="mini" title="Run forward until a copy dies (X). Gives up after 50 million rounds; Space stops it.">&#x25B8;</button></div>
   <div id="eventLog"></div>
   <h4>Reading the grid</h4>
   <div id="legend" class="legend"></div>
@@ -315,6 +337,8 @@ button.mini { background: #533483; color: #e0e0e0; border: none; border-radius: 
   <label><input type="radio" name="follow" value="center"> Center</label>
   <label><input type="radio" name="follow" value="edge"> Edge</label>
   <label><input type="radio" name="follow" value="off" checked> Off</label>
+  <span style="color:#555">|</span>
+  <label title="Show a box of details beside the pointer when it is over a cell (H). When this is off, the same details are still shown at the right of this bar."><input type="checkbox" id="hoverInfo" checked> Hover box</label>
   <span id="cellInfo"></span>
 </div>
 
@@ -335,7 +359,14 @@ button.mini { background: #533483; color: #e0e0e0; border: none; border-radius: 
     <kbd>&rarr;</kbd> <kbd>&larr;</kbd> forward / back by one unit of the timescale (<kbd>Shift</kbd>: ten)<br>
     <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> timescale: step, check, sweep<br>
     <kbd>Space</kbd> play / pause &nbsp; <kbd>Shift+Space</kbd> backwards<br>
-    <kbd>.</kbd> run to the next event (a flip, repair or meal) &nbsp; <kbd>,</kbd> back to the last one<br>
+    <kbd>.</kbd> run to the next event &nbsp; <kbd>,</kbd> back to the last one. An event is an eye about to
+    step onto a damaged cell, a repair, a meal or a death<br>
+    <kbd>A</kbd> run until an eye is about to step onto a damaged cell &nbsp; <kbd>Shift+A</kbd> back<br>
+    <kbd>D</kbd> the same for a cell with two flips &nbsp; <kbd>Shift+D</kbd> back<br>
+    <kbd>X</kbd> run until a copy dies &nbsp; <kbd>Shift+X</kbd> back<br>
+    After any of these jumps the timescale is set to step<br>
+    <kbd>J</kbd> go to a round: type its number in the box beside the round counter, then Enter<br>
+    The box beside the slider takes a typed speed (the slider covers 1 to 200).<br>
     <kbd>R</kbd> back to round 0<br>
     <kbd>N</kbd> noise &nbsp; <kbd>G</kbd> waste cleanup
     <h3>Timescale</h3>
@@ -348,7 +379,8 @@ button.mini { background: #533483; color: #e0e0e0; border: none; border-radius: 
     </div>
     <div>
     <h3>Looking</h3>
-    <kbd>V</kbd> agent view on / off<br>
+    <kbd>V</kbd> agent view on / off &nbsp; <kbd>B</kbd> food row as a conveyor on / off<br>
+    <kbd>H</kbd> the hover box beside the pointer on / off (the bottom bar still names the cell)<br>
     <kbd>F</kbd> fit &nbsp; <kbd>+</kbd> <kbd>-</kbd> zoom &nbsp; drag to pan, scroll to zoom<br>
     Hover a cell for its value, instruction and Hamming check.<br>
     Click a pointer's name in the status line to hide its heads.<br>
@@ -1077,6 +1109,7 @@ const FB2D = (function () {
       this.noiseRows = [];
       this.wasteLog = new Map();      // round -> [flat, val, flat, val, ...]
       this.foodLog = new Map();       // round -> [flat, oldVal, ...]
+      this.recycled = new Map();      // EX row -> waste cells the food cheat has turned into food so far
       this.currentFile = '';
       this.sourceText = null;
       this.files = {};                // name -> .fb2d text
@@ -1103,7 +1136,7 @@ const FB2D = (function () {
       let ch = this.foodLog.get(k);
       if (ch) {
         this.foodLog.delete(k);
-        for (let i = ch.length - 2; i >= 0; i -= 2) sim.grid[ch[i]] = ch[i + 1];
+        for (let i = ch.length - 2; i >= 0; i -= 2) { sim.grid[ch[i]] = ch[i + 1]; this._recycle(ch[i], ch[i + 1], -1); }
       }
       ch = this.wasteLog.get(k);
       if (ch) {
@@ -1236,7 +1269,7 @@ const FB2D = (function () {
           const flat = base + c;
           if (exFlats.has(flat)) continue;
           const old = g[flat], nv = FOOD_CELLS[biteIdx];
-          if (old !== nv) { changes.push(flat, old); g[flat] = nv; }
+          if (old !== nv) { changes.push(flat, old); g[flat] = nv; this._recycle(flat, old, 1); }
           lastFilled = flat;
           if (--remaining <= 0) { biteIdx = (biteIdx + 1) % 4; remaining = bite; }
         }
@@ -1253,6 +1286,14 @@ const FB2D = (function () {
       return 0;
     }
 
+    // Count, per row, the waste cells turned into food (only the conveyor
+    // drawing of the food row uses it).  `old` is the value replaced.
+    _recycle(flat, old, d) {
+      if (old === 0 || IS_FOOD_PAYLOAD[ECC[old]]) return;
+      const r = (flat / this.sim.cols) | 0;
+      this.recycled.set(r, (this.recycled.get(r) || 0) + d);
+    }
+
     // ── Loading ─────────────────────────────────────────────────
     _hint(text, key) {
       for (let line of text.split('\n')) {
@@ -1267,7 +1308,7 @@ const FB2D = (function () {
       this.noiseRows = this.detectNoiseRows();
       this.noise.configure({ n_code_rows: this.noiseRows.length, grid_cols: this.sim.cols });
       this.waste.reset();
-      this.wasteLog.clear(); this.foodLog.clear();
+      this.wasteLog.clear(); this.foodLog.clear(); this.recycled.clear();
       this.wasteEnabled = this._hint(text, 'waste_cleanup') === '1';
       this.foodEnabled = this._hint(text, 'free_food') === '1';
       const b = this._hint(text, 'bite_size');
@@ -1290,7 +1331,7 @@ const FB2D = (function () {
       this.currentFile = ''; this.sourceText = null;
       this.round = 0;
       this.noise.reset(); this.noiseRows = [];
-      this.waste.reset(); this.wasteLog.clear(); this.foodLog.clear();
+      this.waste.reset(); this.wasteLog.clear(); this.foodLog.clear(); this.recycled.clear();
       this.wasteEnabled = false; this.foodEnabled = false;
       if (this.watch) this.watch.reset();
     }
@@ -1435,7 +1476,7 @@ const FB2D = (function () {
         col_max: 'col_max' in nc ? parseInt(nc.col_max, 10) : Math.max(1, this.sim.cols - 2),
       });
       this.noiseEnabled = !!nc.enabled;
-      this.waste.reset(); this.wasteLog.clear(); this.foodLog.clear();
+      this.waste.reset(); this.wasteLog.clear(); this.foodLog.clear(); this.recycled.clear();
       this.wasteEnabled = !!data.waste_cleanup_enabled;
       // version 1 snapshots (from the Python server) did not record free food
       this.foodEnabled = 'free_food_enabled' in data ? !!data.free_food_enabled : this._hint(text, 'free_food') === '1';
@@ -1526,6 +1567,7 @@ const FB2D = (function () {
   //  events and counts back out again.
   // ═════════════════════════════════════════════════════════════
   const WATCH_CAP = 200000;
+  const ARRIVE_SPAN = 6000;       // rounds: longer than any one visit of an eye to a cell
   class Watch {
     constructor(world) {
       this.world = world;
@@ -1545,6 +1587,7 @@ const FB2D = (function () {
       this.flips = 0; this.refills = 0;
       this.events = []; this.dropped = 0;
       this.stops = 0;                               // changes whenever an event comes or goes
+      this.popped = [];                             // the events the last step back took away
       this.escaped = new Array(n).fill(-1);         // round at which the IP left its copy
       this.mealAt = new Array(n).fill(-1);
       this.lo = new Array(n).fill(-1); this.hi = new Array(n).fill(-1);
@@ -1571,11 +1614,24 @@ const FB2D = (function () {
         if (ip.ix === h.ix) this.sweeps[i]++;
       }
       if (at === this.mealAt[i]) { this.meals[i]++; this._push({ k, t: 'meal', ip: i }); }
-      if (CELL_OP[g[at]] === 55) {                  // j: [IX] ^= [H0]
+      const op = CELL_OP[g[at]];
+      if (op === 55) {                              // j: [IX] ^= [H0]
         const ix = ip.ix, m = g[ip.h0];
         if (m !== 0 && ix !== ip.h0 && ix !== at) {
           if ((g[ix] ^ m) === this.pristine[ix]) { this.repairs[i]++; this._push({ k, t: 'repair', ip: i, cell: ix }); }
           else { this.badwrites[i]++; this._push({ k, t: 'badwrite', ip: i, cell: ix }); }
+        }
+      } else if (op === 54 && this.hi[i] >= 0) {    // I: the copy inspects the cell under its eye
+        const ix = ip.ix, p = this.pristine, d = p.length === g.length ? g[ix] ^ p[ix] : 0;
+        const r = (ix / sim.cols) | 0;
+        if (d && (r < this.lo[i] || r > this.hi[i])) {     // damaged, and not a cell of its own body
+          // one event per visit: a check inspects its cell several times, and a visit can
+          // last through a meal; the eye is back on the same cell only a sweep later
+          const ev = this.events;
+          let seen = false;
+          for (let j = ev.length - 1; j >= 0 && k - ev[j].k < ARRIVE_SPAN; j--)
+            if (ev[j].t === 'arrive' && ev[j].ip === i) { seen = ev[j].cell === ix; break; }
+          if (!seen) this._push({ k, t: 'arrive', ip: i, cell: ix, bits: popcount16(d) });
         }
       }
       if (this.hi[i] >= 0 && this.escaped[i] < 0 && (ip.ip_row <= this.lo[i] || ip.ip_row >= this.hi[i])) {
@@ -1595,8 +1651,10 @@ const FB2D = (function () {
     // called when round k has been undone
     rewound(k) {
       const ev = this.events;
+      this.popped.length = 0;
       while (ev.length && ev[ev.length - 1].k >= k) {
         const e = ev.pop();
+        this.popped.push(e);
         if (e.t === 'repair') this.repairs[e.ip]--;
         else if (e.t === 'badwrite') this.badwrites[e.ip]--;
         else if (e.t === 'meal') this.meals[e.ip]--;
@@ -1617,7 +1675,13 @@ const FB2D = (function () {
       const here = at === h.flat && ip.ip_dir === h.dir && (!sweep || ip.ix === h.ix) ? 1 : 0;
       return Math.max(0, (sweep ? this.sweeps[i] : this.laps[i]) - 1 + here);
     }
-    noise(k, flat, bit) { this.flips++; this._push({ k, t: 'noise', cell: flat, bit }); }
+    // multi: after this flip the cell differs from the grid as loaded in two or more bits
+    noise(k, flat, bit) {
+      this.flips++;
+      const g = this.world.sim.grid, p = this.pristine;
+      const d = p.length === g.length ? g[flat] ^ p[flat] : 0;
+      this._push({ k, t: 'noise', cell: flat, bit, multi: (d & (d - 1)) !== 0 });
+    }
     refill(k, n) { this.refills++; this._push({ k, t: 'refill', n }); }
     // cells the user edited become part of the grid "as loaded"
     edited(before) {
@@ -1912,7 +1976,8 @@ const UNIT_CAP = 2000000;      // a check or sweep gives up after this many roun
 const EVENT_CAP = 50000000;    // "next event" gives up after this many
 let unit = 'round';
 let speed = 20;                // units per second
-const SPEED_DEFAULT = 19;      // slider position of 20 units per second
+const SPEED_DEFAULT = 20;
+const SPEED_STOPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200];   // the slider's positions
 let run = null;                // the motion in progress, if any
 let playing = false;           // true while a run is in progress
 let playDirection = 1;
@@ -1925,6 +1990,47 @@ function atMark() {
   return unit !== 'sweep' || ip.ix === h.ix;
 }
 
+// Runs to the next event.  Which events stop one: 'damage' = an eye about to
+// reach a damaged cell, 'double' = one with two or more flipped bits, 'death', and otherwise an eye
+// about to reach any damaged cell, a repair, a meal or a death (and a flip,
+// where the page knows no anatomy and so sees no eyes).
+function stopsAt(e, kind) {
+  if (kind === 'damage') return e.t === 'arrive';
+  if (kind === 'double') return e.t === 'arrive' && e.bits >= 2;
+  if (kind === 'death') return e.t === 'escape';
+  return e.t === 'arrive' || e.t === 'repair' || e.t === 'badwrite' || e.t === 'meal' || e.t === 'escape' ||
+         (e.t === 'noise' && !anatomy);
+}
+// Going forward a run stops just after the event's round, going backward just
+// before it.  The eye reaching a damaged cell is the exception: both ways the
+// run ends on the round in which the eye steps onto the cell, so that the next
+// step shows it arrive.  (The watcher sees the visit a few rounds later, when
+// the copy first inspects the cell: 'arrive'.)  navSkip keeps the next run
+// from stopping at the same visit again.
+let navSkip = null;
+function eventHit(r) {
+  const kind = r.untilEvent, ev = watch.events;
+  let hit = null;
+  if (r.dir > 0) {
+    for (let i = ev.length - 1; i >= 0 && ev[i].k === world.round - 1; i--) {
+      const e = ev[i];
+      if (!stopsAt(e, kind)) continue;
+      if (e.t !== 'arrive') { if (!hit) hit = e; continue; }
+      if (r.skip && e.ip === r.skip.ip && e.cell === r.skip.cell && e.k < r.skip.until) continue;
+      hit = e; break;
+    }
+  } else {
+    for (const e of watch.popped) if (stopsAt(e, kind)) { hit = e; if (e.t === 'arrive') break; }
+  }
+  if (!hit) return false;
+  if (hit.t === 'arrive') {
+    const ip = world.sim.ips[hit.ip];
+    for (let n = 0; n < 1000 && world.round > 0 && ip && ip.ix === hit.cell; n++) world.backward();
+    navSkip = { ip: hit.ip, cell: hit.cell, round: world.round, until: world.round + 6000 };
+  }
+  return true;
+}
+
 // Advance one unit, or part of one if the deadline comes first.
 // Returns 'done', 'more' (out of time) or 'end' (nowhere further to go).
 function advanceUnit(r, deadline) {
@@ -1934,7 +2040,8 @@ function advanceUnit(r, deadline) {
       if (r.dir > 0) world.forward();
       else { if (world.round <= 0) return 'end'; world.backward(); }
       r.progress++;
-      if (r.untilEvent ? watch.stops !== r.stops0 : atMark()) { r.progress = 0; return 'done'; }
+      if (r.untilEvent) { if (eventHit(r)) { r.progress = 0; r.hit = true; return 'done'; } }
+      else if (atMark()) { r.progress = 0; return 'done'; }
       if (r.progress >= cap) { r.progress = 0; return r.untilEvent ? 'end' : 'done'; }
     }
     if (performance.now() >= deadline) return 'more';
@@ -1953,7 +2060,7 @@ function frame() {
   const deadline = now + 14, k0 = world.round;
   let ended = false;
   try {
-    if (unit === 'round' && !r.untilEvent) {
+    if ((unit === 'round' || r.rounds) && !r.untilEvent) {
       let todo = Math.floor(r.debt);
       while (todo > 0) {
         const n = Math.min(todo, 2000);
@@ -1982,18 +2089,27 @@ function frame() {
   if (dt > 0 && moved && r.left === Infinity) rateEMA = rateEMA ? rateEMA * 0.8 + (moved / dt) * 0.2 : moved / dt;
   syncState();
   afterStep();
-  if (ended || (r.left !== Infinity && r.left <= 0)) { stopPlay(); return; }
+  if (ended || (r.left !== Infinity && r.left <= 0)) {
+    stopPlay();
+    // a jump that found its event leaves the timescale on steps, so that the
+    // arrows and Play then show what happens next one step at a time
+    if (r.hit && unit !== 'round') setUnit('round');
+    return;
+  }
   if (run === r) requestAnimationFrame(frame);
 }
 
-function startRun(dir, left, untilEvent) {
+// `rounds`: `left` counts rounds whatever the timescale (go to a round)
+function startRun(dir, left, untilEvent, rounds) {
   if (!state) return;
   stopPlay();
   if (dir < 0 && world.round <= 0) return;
-  run = { dir, left, untilEvent: !!untilEvent, stops0: watch.stops, progress: 0, t: performance.now(),
-          debt: left === Infinity ? 1 : 0 };
+  run = { dir, left, untilEvent: untilEvent || false, rounds: !!rounds, stops0: watch.stops, progress: 0,
+          t: performance.now(), debt: left === Infinity ? 1 : 0,
+          target: rounds ? world.round + dir * left : -1,
+          skip: navSkip && navSkip.round === world.round ? navSkip : null };
   playing = true; playDirection = dir;
-  if (left === Infinity) {
+  if (left === Infinity || rounds || untilEvent) {
     const btn = document.getElementById(dir > 0 ? 'btnPlay' : 'btnPlayBack');
     btn.textContent = '■ Stop'; btn.classList.add('active');
   }
@@ -2007,20 +2123,33 @@ function stopPlay() {
   document.getElementById('btnPlay').classList.remove('active');
   document.getElementById('btnPlayBack').textContent = '◀ Play';
   document.getElementById('btnPlayBack').classList.remove('active');
-  if (was) { schedulePanel(true); if (state) render(); }
+  if (was) { schedulePanel(true); if (state) { updateStatus(); render(); } }
 }
 
 function togglePlay(dir) {
-  if (run && run.left === Infinity && run.dir === dir) { stopPlay(); return; }
+  if (run && (run.rounds || run.untilEvent || (run.left === Infinity && run.dir === dir))) { stopPlay(); return; }
   startRun(dir, Infinity);
 }
 function stepUnits(dir, n) { startRun(dir, n); }
-function nextEvent(dir) { startRun(dir, 1, true); }
+function nextEvent(dir, kind) { startRun(dir, 1, kind || true); }
+
+// "204,000", "204k", "1.5M" -> a round number, or NaN
+function parseRound(text) {
+  const m = /^(\d*\.?\d+)([km]?)$/i.exec(String(text).replace(/[,_\s]/g, ''));
+  return m ? Math.round(parseFloat(m[1]) * ({ k: 1e3, m: 1e6 }[m[2].toLowerCase()] || 1)) : NaN;
+}
+// Run to a round, forward or backward, as fast as the engine goes.
+function goToRound(target) {
+  if (!state || !(target >= 0)) return;
+  stopPlay();
+  const n = target - world.round;
+  if (n !== 0) startRun(n > 0 ? 1 : -1, Math.abs(n), false, true);
+}
 
 function setUnit(u) {
   unit = u;
   for (const b of document.querySelectorAll('#unitSeg button')) b.classList.toggle('active', b.dataset.unit === u);
-  updateSpeed();
+  showSpeed();
 }
 
 // What each timescale button means, with its measured length once one has gone by.
@@ -2044,15 +2173,31 @@ function fmtRate(x) {
   return x >= 10 ? String(Math.round(x)) : x.toFixed(1).replace(/\.0$/, '');
 }
 
-function updateSpeed() {
-  // slider 0..100 -> about 1 .. 8 million units per second, on a log scale;
-  // SPEED_DEFAULT on the slider is exactly 20 units per second
-  const v = parseInt(document.getElementById('speedSlider').value);
-  speed = v >= 100 ? Infinity : 20 * Math.pow(10, (v - SPEED_DEFAULT) * 0.07);
-  const names = { round: 'rounds', check: anatomy ? 'checks' : 'laps', sweep: 'sweeps' };
-  document.getElementById('speedLabel').textContent =
-    (speed === Infinity ? 'max' : fmtRate(speed)) + ' ' + names[unit] + '/s';
+// Speed is in units of the timescale per second.  The typed box holds the
+// speed itself; the slider picks one of SPEED_STOPS and otherwise shows the
+// nearest of them.
+function setSpeed(v) {
+  speed = v;
   if (run) run.debt = Math.min(run.debt, 1);
+  showSpeed(true);
+}
+function showSpeed(force) {
+  const inp = document.getElementById('speedInput');
+  if (force || document.activeElement !== inp) inp.value = speed === Infinity ? 'max' : String(+speed.toFixed(2));
+  let best = SPEED_STOPS.length - 1;
+  if (speed !== Infinity)
+    for (let i = 0; i < SPEED_STOPS.length; i++)
+      if (Math.abs(Math.log(SPEED_STOPS[i] / speed)) < Math.abs(Math.log(SPEED_STOPS[best] / speed))) best = i;
+  document.getElementById('speedSlider').value = best;
+  const names = { round: 'steps', check: anatomy ? 'checks' : 'laps', sweep: 'sweeps' };
+  document.getElementById('speedLabel').textContent = names[unit] + '/s';
+}
+function typedSpeed() {
+  const text = document.getElementById('speedInput').value.trim().toLowerCase().replace(/,/g, '');
+  let v = (text === 'max' || text === 'inf') ? Infinity : parseFloat(text);
+  if (!(v > 0)) v = speed;                       // not a speed: keep the one there was
+  else if (v !== Infinity) v = Math.max(0.1, Math.min(v, 1e7));
+  setSpeed(v);
 }
 
 async function resetToStart() {
@@ -2124,7 +2269,8 @@ function updateStatus() {
   document.getElementById('ipStatusAll').innerHTML = html;
   updateIPButtons();
   const sac = state.step_all_count !== undefined ? state.step_all_count : state.step_count;
-  document.getElementById('stepDisplay').textContent = `Round ${sac.toLocaleString('en-US')}`;
+  document.getElementById('stepDisplay').textContent = `Round ${sac.toLocaleString('en-US')}` +
+    (run && run.rounds ? ` \u2192 ${run.target.toLocaleString('en-US')}` : '');
   document.getElementById('gridSize').textContent = `${state.rows}\u00d7${state.cols}`;
 }
 
@@ -2244,6 +2390,165 @@ function centerOn(flat) {
   }
 }
 
+// ── The food row as a conveyor ─────────────────────────────────
+// A food row is a ring of W cells.  The Food cheat turns the waste behind
+// EX back into food, and EX meets it again a lap later; drawn cell for
+// cell, EX goes round and round a ring.  The conveyor drawing shows the
+// same ring unrolled from the copy's newest waste cell (the "front"):
+// waste to the left of it, and to the right the rest of the ring in the
+// order EX will come to it.  The front has a fixed place a quarter of
+// the way along, so the row slides west as waste is made.  Nothing in
+// the simulation changes, and the engine knows nothing of this.
+// Three kinds of slot are not a cell of the ring:
+//   ghost  waste the cheat has since turned into food (that cell is drawn
+//          at the right as well, as the food it now is);
+//   fold   zeros left out, so that the food beyond them fits in the row;
+//   empty  nothing: no waste made yet (left), or no more food (right).
+const BELT_EMPTY = -1, BELT_GHOST = -2, BELT_FOLD = -3;
+let beltView = true;
+let belts = new Map();         // food row -> its layout in the last render
+const beltPrev = [];           // copy index -> { a, k }: the front in the last render, and the round
+
+function beltLayout(c, ci) {
+  const W = state.cols, g = state.grid, base = c.fuel_row * W, ip = state.ips[c.ip];
+  if (!c.meal || !ip || W < 16 || Math.floor(ip.ex / W) !== c.fuel_row) return null;
+  const exc = ip.ex % W, col = x => ((x % W) + W) % W;
+  const nz = x => g[base + col(x)] !== 0;
+  // waste as the Food cheat counts it: nonzero and not food, or one cell of food on its own
+  const isWaste = x => {
+    const v = g[base + col(x)];
+    if (v === 0) return false;
+    const f = foodIndex(v);
+    return f < 0 || (foodIndex(g[base + col(x - 1)]) !== f && foodIndex(g[base + col(x + 1)]) !== f);
+  };
+  const info = rowInfo[ip.ip_row];
+  const eating = !!info && info.copy === c && info.organ === 'metab';
+
+  // The front.  Between meals EX rests on it, or on the zero just east of
+  // it.  During a meal EX is away east and the front cell itself may be
+  // lent to the stomach, so the front stays where the last render had it
+  // for as long as only zeros lie between it and EX.
+  const was = beltPrev[ci];
+  const p = was && Math.abs(world.round - was.k) <= 512 ? was.a : -1;
+  let a = -1;
+  if (eating && p >= 0) {
+    let clear = true;
+    if (p !== exc) for (let x = p + 1; col(x) !== exc; x++) if (nz(x)) { clear = false; break; }
+    if (clear) a = p;
+  }
+  if (a < 0) {
+    if (nz(exc) && (!eating || isWaste(exc))) a = exc;
+    else {
+      for (let k = 1; k < W; k++) if (nz(exc - k)) { a = col(exc - k); break; }
+      if (a < 0) { if (!nz(exc)) return null; a = exc; }
+    }
+  }
+  beltPrev[ci] = { a, k: world.round };
+
+  let trail = 0;                                   // waste cells in a row, from the front westward
+  while (trail < W - 1 && isWaste(a - trail)) trail++;
+  const behind = Math.max(trail, 1);
+  const quarter = Math.floor(W / 4);
+  const front = Math.min(quarter, behind - 1 + (world.recycled.get(c.fuel_row) || 0));   // the front's slot
+  const slots = new Int32Array(W).fill(BELT_EMPTY);   // slot -> column of the ring, or a BELT_ code
+  for (let k = 0; k <= front; k++)
+    slots[front - k] = k < trail || (k === 0 && (a === exc || !nz(a))) ? col(a - k) : BELT_GHOST;
+
+  // the cells ahead, d = 1 .. n east of the front
+  const n = W - behind, room = W - 1 - front;
+  let fold = 0, foldAt = 0;
+  if (n > room) {
+    let z = 0;
+    while (z < n && !nz(a + z + 1)) z++;
+    const over = n - room;
+    fold = z >= over + 3 ? over + 1 : z >= 4 ? z - 2 : 0;
+    foldAt = z - fold;                             // first d left out; the last zero stays in view
+  }
+  const foldCols = [];
+  let cut = 0;
+  for (let d = 1; d <= n; d++) {
+    const x = col(a + d);
+    if (fold && d >= foldAt && d < foldAt + fold) { foldCols.push(x); continue; }
+    const s = front + (fold && d > foldAt ? d - fold + 1 : d);
+    if (s < W) slots[s] = x; else cut++;
+  }
+  if (fold) slots[front + foldAt] = BELT_FOLD;
+  return { base, slots, front, fold, foldCols, cut };
+}
+
+function computeBelts() {
+  belts = new Map();
+  if (!beltView || !agentView || !anatomy || editMode) return;
+  anatomy.copies.forEach((c, ci) => { const b = beltLayout(c, ci); if (b) belts.set(c.fuel_row, b); });
+}
+
+// How much a slot left of the front is dimmed: older waste is fainter.
+function beltFade(belt, slot) { return slot < belt.front ? 0.3 * (1 - slot / belt.front) : 0; }
+
+function drawHeadBorders(entries, px, py, cs, nIps, mainFont) {
+  for (const entry of entries) {
+    const headCol = HEAD_COLORS[entry.headType];
+    const ipInset = entry.ipIdx * 2;
+    const baseInset = entry.headType === 'h1' || entry.headType === 'ix' ? 2 :
+                      entry.headType === 'ex' ? 3 : 1;
+    const inset = Math.min(baseInset + ipInset, Math.max(0, cs / 2 - 2));
+    ctx.strokeStyle = headCol.fg;
+    ctx.lineWidth = entry.headType === 'cl' || entry.headType === 'h0' ? 2 : 1.5;
+    ctx.strokeRect(px + inset, py + inset, cs - 2 * inset, cs - 2 * inset);
+    if (cs >= 16 && nIps > 1) {
+      ctx.fillStyle = IP_COLORS[entry.ipIdx % IP_COLORS.length].fg;
+      ctx.font = `${Math.max(6, cs * 0.22)}px monospace`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(`${entry.ipIdx}`, px + inset + 1, py + inset);
+      ctx.font = mainFont;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+    }
+  }
+}
+
+// A conveyor slot that is not a cell of the ring.
+function drawBeltSlot(belt, slot, kind, px, py, cs, headsAt, nIps, showText, mainFont) {
+  ctx.fillStyle = kind === BELT_GHOST ? '#3d4450' : kind === BELT_FOLD ? ORGAN_BG.fuel : '#12141f';
+  ctx.fillRect(px, py, cs, cs);
+  if (cs >= 6) {
+    ctx.strokeStyle = COLORS.gridLine;
+    ctx.lineWidth = 0.5;
+    ctx.strokeRect(px + 0.5, py + 0.5, cs - 1, cs - 1);
+  }
+  if (kind === BELT_FOLD) {
+    for (const x of belt.foldCols) {               // a head on a zero that is not drawn shows here
+      const entries = headsAt.get(belt.base + x);
+      if (entries) drawHeadBorders(entries, px, py, cs, nIps, mainFont);
+    }
+    if (showText) { ctx.fillStyle = '#8fb4ee'; ctx.fillText('\u22EF', px + cs / 2, py + cs / 2); }
+  } else if (kind === BELT_GHOST) {
+    if (showText) { ctx.fillStyle = '#9aa3b2'; ctx.fillText('\u00B7', px + cs / 2, py + cs / 2); }
+    const f = beltFade(belt, slot);
+    if (f > 0) { ctx.fillStyle = `rgba(18,20,31,${f.toFixed(3)})`; ctx.fillRect(px, py, cs, cs); }
+  }
+}
+
+// The box of details that follows the pointer over the grid.  Off for
+// pointing at cells while talking; the bottom bar still names the cell.
+let hoverOn = true;
+function setHover(on) {
+  hoverOn = on;
+  try { localStorage.setItem('fb2d.hover', on ? '1' : '0'); } catch (e) { /* no storage */ }
+  document.getElementById('hoverInfo').checked = on;
+  document.getElementById('canvasWrap').classList.toggle('nohover', !on);
+}
+
+function setBeltView(on) {
+  beltView = on;
+  try { localStorage.setItem('fb2d.belt', on ? '1' : '0'); } catch (e) { /* no storage */ }
+  document.getElementById('btnBelt').classList.toggle('active', on);
+  beltPrev.length = 0;
+  buildLegend();
+  render();
+}
+
 // ── Rendering ──────────────────────────────────────────────────
 const HEAD_TYPES = ['cl', 'h0', 'h1', 'ix', 'ex'];
 const HEAD_COLORS = {
@@ -2302,13 +2607,20 @@ function render() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
+  computeBelts();
   for (let r = r0; r <= r1; r++) {
     const info = organs ? rowInfo[r] : undefined;
     const organ = info ? info.organ : null;
     const isGpRow = exRows.has(r);
+    const belt = belts.get(r);                 // a food row drawn as a conveyor: slot c shows another cell
     for (let c = c0; c <= c1; c++) {
       const px = c * cs - vpX, py = r * cs - vpY;
-      const flat = r * cols + c;
+      let flat = r * cols + c;
+      if (belt) {
+        const s = belt.slots[c];
+        if (s < 0) { drawBeltSlot(belt, c, s, px, py, cs, headsAt, ips.length, showText, mainFont); continue; }
+        flat = belt.base + s;
+      }
       const val = grid[flat];
       const ipIdx = ipAt.get(flat);
       const isIP = ipIdx !== undefined;
@@ -2353,31 +2665,10 @@ function render() {
       }
 
       // Head borders
-      if (!isIP && headEntries) {
-        for (const entry of headEntries) {
-          const headCol = HEAD_COLORS[entry.headType];
-          const ipInset = entry.ipIdx * 2;
-          const baseInset = entry.headType === 'h1' || entry.headType === 'ix' ? 2 :
-                            entry.headType === 'ex' ? 3 : 1;
-          const inset = Math.min(baseInset + ipInset, Math.max(0, cs / 2 - 2));
-          ctx.strokeStyle = headCol.fg;
-          ctx.lineWidth = entry.headType === 'cl' || entry.headType === 'h0' ? 2 : 1.5;
-          ctx.strokeRect(px + inset, py + inset, cs - 2 * inset, cs - 2 * inset);
-          if (cs >= 16 && ips.length > 1) {
-            ctx.fillStyle = IP_COLORS[entry.ipIdx % IP_COLORS.length].fg;
-            ctx.font = `${Math.max(6, cs * 0.22)}px monospace`;
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'top';
-            ctx.fillText(`${entry.ipIdx}`, px + inset + 1, py + inset);
-            ctx.font = mainFont;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-          }
-        }
-      }
+      if (!isIP && headEntries) drawHeadBorders(headEntries, px, py, cs, ips.length, mainFont);
 
       // Annotation dot
-      if (annotations.cells[`${r},${c}`]) {
+      if (annotations.cells[`${r},${flat % cols}`]) {
         ctx.fillStyle = COLORS.annDot;
         ctx.beginPath();
         ctx.arc(px + cs - 4, py + 4, 2.5, 0, Math.PI * 2);
@@ -2408,6 +2699,10 @@ function render() {
         ctx.beginPath();
         ctx.arc(px + cs / 2, py + cs / 2, cs * 0.3, 0, Math.PI * 2);
         ctx.fill();
+      }
+      if (belt) {
+        const f = beltFade(belt, c);
+        if (f > 0) { ctx.fillStyle = `rgba(18,20,31,${f.toFixed(3)})`; ctx.fillRect(px, py, cs, cs); }
       }
     }
   }
@@ -2478,10 +2773,16 @@ function drawAnatomy() {
       ctx.strokeRect(gx + 0.75, y + 0.75, gw - 1.5, hgt - 1.5);
       ctx.fillStyle = ORGAN_COLORS[o.id];
       ctx.textBaseline = 'middle';
+      const belt = o.id === 'fuel' ? belts.get(o.r1) : undefined;
+      if (belt && gx + gw + 86 <= viewW) {       // the conveyor goes on beyond the edge of the drawing
+        ctx.font = '11px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(state.free_food_enabled ? '\u25C2 more food' : belt.cut ? '\u25C2 more' : '', gx + gw + 8, y + hgt / 2);
+      }
       if (room) {
         ctx.font = '12px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif';
         ctx.textAlign = 'right';
-        ctx.fillText(o.label, gx - 9, y + hgt / 2);
+        ctx.fillText(belt ? 'waste \u25C2 zeros \u25C2 food' : o.label, gx - 9, y + hgt / 2);
       } else if (cs >= 9 && hgt >= 11) {       // no margin: a small tag inside the first row
         ctx.font = '10px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif';
         ctx.textAlign = 'left';
@@ -2539,7 +2840,7 @@ function drawRings() {
   for (let i = ev.length - 1, drawn = 0; i >= 0 && drawn < RING_MAX; i--) {
     const e = ev[i], age = now - e.k;
     if (age > fade) break;
-    if (e.cell === undefined || e.t === 'escape') continue;
+    if (e.cell === undefined || e.t === 'escape' || e.t === 'arrive') continue;
     drawn++;
     const a = 1 - age / fade;
     const rgb = e.t === 'noise' ? '255,95,70' : e.t === 'repair' ? '90,235,140' : '255,95,162';
@@ -2593,7 +2894,7 @@ function describeExample() {
   document.querySelector('#unitSeg button[data-unit="check"]').textContent = anatomy ? 'check' : 'lap';
   updateWorldBar();
   // every example starts at 20 units of the timescale per second
-  document.getElementById('speedSlider').value = SPEED_DEFAULT;
+  speed = SPEED_DEFAULT;
   setUnit('round');
   lastHunger.length = 0;
   buildLegend();
@@ -2685,11 +2986,12 @@ function eventText(e) {
   const who = e.ip !== undefined && anatomy ? (anatomy.copies.find(c => c.ip === e.ip) || {}).name : null;
   const actor = who || (e.ip !== undefined ? 'IP' + e.ip : '');
   switch (e.t) {
-    case 'noise': return `bit ${e.bit} flipped in ${cellName(e.cell)}`;
+    case 'noise': return `bit ${e.bit} flipped in ${cellName(e.cell)}` + (e.multi ? ': a second flip in this cell' : '');
     case 'repair': return `${actor} repaired ${cellName(e.cell)}`;
     case 'badwrite': return `${actor} wrote a wrong value into ${cellName(e.cell)}`;
     case 'meal': return `${actor} ate`;
-    case 'escape': return `${actor}'s pointer left its body`;
+    case 'arrive': return `${actor}'s eye is on ${cellName(e.cell)}: ${e.bits === 1 ? 'one flipped bit' : e.bits + ' flipped bits'}`;
+    case 'escape': return `${actor} died: its pointer left its body`;
     default: return e.t;
   }
 }
@@ -2729,7 +3031,7 @@ function updatePanel() {
   for (let i = ev.length - 1; i >= 0 && shown < 60; i--) {
     const e = ev[i];
     if (e.t === 'refill') continue;
-    list += `<div class="ev ev-${e.t}" data-i="${i}"><span class="k">${fmt(e.k)}</span><span class="t">${esc(eventText(e))}</span></div>`;
+    list += `<div class="ev ev-${e.t}${e.multi || e.bits >= 2 ? ' ev-multi' : ''}" data-i="${i}"><span class="k">${fmt(e.k)}</span><span class="t">${esc(eventText(e))}</span></div>`;
     shown++;
   }
   document.getElementById('eventLog').innerHTML = list || (anatomy
@@ -2749,6 +3051,10 @@ function buildLegend() {
     if (anatomy.copies.some(c => c.meal)) html += sw(`background:${FOOD_BG[1]}`, 'food (four kinds, A to D, in runs)');
     html += sw(`background:${ORGAN_BG.fuel};border:1px solid #4f79b8`, 'zeros: what a repair costs');
     html += sw('background:#3d4450', 'waste: used zeros');
+    if (beltView && anatomy.copies.some(c => c.meal)) {
+      html += sw(`background:${ORGAN_BG.fuel};border:1px dashed #8fb4ee`, '\u22EF zeros not drawn, so that the food beyond them fits');
+      html += `<i></i><span style="color:#8a93b3">The food row is drawn as a conveyor (B): the copy's newest waste cell stays a quarter of the way along and the row slides west. In the grid the row is a ring; the faded waste on the left is no longer there, because the Food cheat turns waste back into food, which is drawn where the copy will meet it again, on the right.</span>`;
+    }
     html += sw('border:2px solid rgb(255,95,70);border-radius:50%', 'a bit just flipped here');
     html += sw('border:2px solid rgb(90,235,140);border-radius:50%', 'just repaired');
   } else {
@@ -2792,6 +3098,7 @@ function updateWorldBar() {
   const food = eats || !!st.free_food_enabled, waste = cant || !!st.waste_cleanup_enabled;
   const noise = walls || !!st.noise_enabled;
   show('btnFreeFood', food); if (!food) show('freeFoodStats', false);
+  show('btnBelt', !!anatomy && eats);
   show('btnExCleanup', waste); if (!waste) show('exCleanupStats', false);
   const bar = document.getElementById('worldBar'), was = bar.style.display;
   bar.style.display = (noise || food || waste) ? '' : 'none';
@@ -2809,7 +3116,7 @@ async function runDemo() {
   // 20 checks per second: the eye moves one cell at a time, and at the demo's
   // noise rate a flip arrives every couple of seconds.  (At 20 steps per second
   // the first flip would be minutes away.)
-  document.getElementById('speedSlider').value = SPEED_DEFAULT;
+  speed = SPEED_DEFAULT;
   setUnit(anatomy ? 'check' : 'round');
   refreshAll();
   togglePlay(1);
@@ -3189,9 +3496,25 @@ canvas.addEventListener('mousemove', (e) => {
   }
 
   // Hover tooltip
-  const cell = canvasToGrid(mx, my);
+  let cell = canvasToGrid(mx, my);
   const tooltip = document.getElementById('tooltip');
-  if (cell && state) {
+  const belt = cell && state ? belts.get(cell.r) : undefined;
+  let beltNote = null;                       // a conveyor slot that is not a cell of the ring
+  if (belt) {
+    const s = belt.slots[cell.c];
+    if (s >= 0) cell = { r: cell.r, c: s };
+    else beltNote = s === BELT_FOLD ? `${belt.fold} zeros not drawn here, so that the food beyond them fits in the row`
+      : s === BELT_GHOST ? 'waste this copy left behind.\nIn the grid its cell has since been turned back\ninto food by the Food cheat; that food is drawn\non the right, where the copy will meet it again.'
+      : cell.c < belt.front ? 'nothing here yet: the copy has made little waste so far' : 'nothing here: the row holds no more food';
+  }
+  if (beltNote) {
+    tooltip.textContent = beltNote;
+    tooltip.style.display = 'block';
+    const tw = tooltip.offsetWidth, th = tooltip.offsetHeight;
+    tooltip.style.left = Math.max(0, Math.min(mx + 16, viewW - tw - 12)) + 'px';
+    tooltip.style.top = (my + 16 + th > viewH - 12 ? Math.max(0, my - th - 8) : my + 16) + 'px';
+    document.getElementById('cellInfo').textContent = '';
+  } else if (cell && state) {
     const flat = cell.r * state.cols + cell.c;
     const val = state.grid[flat];
     const ch = cellChar(val);
@@ -4166,7 +4489,32 @@ document.getElementById('btnPlayBack').addEventListener('click', () => togglePla
 document.getElementById('btnPlay').addEventListener('click', () => togglePlay(1));
 document.getElementById('btnNextEvent').addEventListener('click', () => nextEvent(1));
 document.getElementById('btnPrevEvent').addEventListener('click', () => nextEvent(-1));
-document.getElementById('speedSlider').addEventListener('input', updateSpeed);
+document.getElementById('speedSlider').addEventListener('input', (e) => setSpeed(SPEED_STOPS[parseInt(e.target.value)]));
+{
+  // a typed box: Enter applies it and gives the keyboard back to the page, Escape puts the old value back
+  const typed = (id, apply, restore) => {
+    const el = document.getElementById(id);
+    el.addEventListener('focus', () => el.select());
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { apply(el); el.blur(); e.preventDefault(); }
+      else if (e.key === 'Escape') { restore(el); el.blur(); }
+    });
+    return el;
+  };
+  typed('speedInput', typedSpeed, () => showSpeed(true)).addEventListener('change', typedSpeed);
+  typed('gotoRound', (el) => {
+    const n = parseRound(el.value);
+    if (Number.isNaN(n)) { el.value = ''; return; }
+    el.value = n.toLocaleString('en-US');
+    goToRound(n);
+  }, (el) => { el.value = ''; });
+}
+document.getElementById('btnNextDouble').addEventListener('click', () => nextEvent(1, 'double'));
+document.getElementById('btnPrevDouble').addEventListener('click', () => nextEvent(-1, 'double'));
+document.getElementById('btnNextDamage').addEventListener('click', () => nextEvent(1, 'damage'));
+document.getElementById('btnPrevDamage').addEventListener('click', () => nextEvent(-1, 'damage'));
+document.getElementById('btnNextDeath').addEventListener('click', () => nextEvent(1, 'death'));
+document.getElementById('btnPrevDeath').addEventListener('click', () => nextEvent(-1, 'death'));
 for (const b of document.querySelectorAll('#unitSeg button')) b.addEventListener('click', () => { setUnit(b.dataset.unit); b.blur(); });
 document.getElementById('unitSeg').addEventListener('mouseenter', unitHints);
 
@@ -4186,6 +4534,8 @@ document.getElementById('noiseType').addEventListener('change', noiseChanged);
 document.getElementById('noiseSeed').addEventListener('change', noiseChanged);
 document.getElementById('btnExCleanup').addEventListener('click', pressWaste);
 document.getElementById('btnFreeFood').addEventListener('click', pressFood);
+document.getElementById('btnBelt').addEventListener('click', (e) => { setBeltView(!beltView); e.target.blur(); });
+document.getElementById('hoverInfo').addEventListener('change', (e) => { setHover(e.target.checked); e.target.blur(); });
 
 // The "more" menu
 const moreMenu = document.getElementById('moreMenu');
@@ -4237,6 +4587,12 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'ArrowRight') { stepUnits(1, e.shiftKey ? 10 : 1); e.preventDefault(); }
   else if (k === 'ArrowLeft') { stepUnits(-1, e.shiftKey ? 10 : 1); e.preventDefault(); }
   else if (k === ' ') { togglePlay(e.shiftKey ? -1 : 1); e.preventDefault(); }
+  else if (k === 'd' && !editMode) { nextEvent(e.shiftKey ? -1 : 1, 'double'); e.preventDefault(); }
+  else if (k === 'a' && !editMode) { nextEvent(e.shiftKey ? -1 : 1, 'damage'); e.preventDefault(); }
+  else if (k === 'x' && !editMode) { nextEvent(e.shiftKey ? -1 : 1, 'death'); e.preventDefault(); }
+  else if (k === 'j') { document.getElementById('gotoRound').focus(); e.preventDefault(); }
+  else if (k === 'b' && !editMode) { setBeltView(!beltView); e.preventDefault(); }
+  else if (k === 'h') { setHover(!hoverOn); e.preventDefault(); }
   else if (k === '.') { nextEvent(1); e.preventDefault(); }
   else if (k === ',') { nextEvent(-1); e.preventDefault(); }
   else if (k === '1') setUnit('round');
@@ -4263,11 +4619,14 @@ if (window.ResizeObserver) new ResizeObserver(() => resizeCanvas()).observe(wrap
 
 async function init() {
   try { agentView = localStorage.getItem('fb2d.agentView') !== '0'; } catch (e) { /* no storage */ }
+  try { beltView = localStorage.getItem('fb2d.belt') !== '0'; } catch (e) { /* no storage */ }
+  try { setHover(localStorage.getItem('fb2d.hover') !== '0'); } catch (e) { /* no storage */ }
+  document.getElementById('btnBelt').classList.toggle('active', beltView);
   showAgentViewButton();
   document.getElementById('side').classList.toggle('hidden', !agentView);
   world.noise.reset(8);          // the seed the Noise button starts with
   resizeCanvas();
-  updateSpeed();
+  showSpeed();
   loadFileList();
   // fb2d.html?load=tutorial-1-walk opens that example
   let file = EXAMPLES.default;

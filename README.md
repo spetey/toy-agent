@@ -163,7 +163,7 @@ The narrow Wikivore is already loaded. Press **Run the demo** in the
 side panel. That turns on noise (300 bit flips per million rounds,
 seed 8) and plays at 20 checks per second, so each copy's "eye" moves
 one cell at a time and a flip arrives every couple of seconds. The
-slider beside Play makes it faster. The Food cheat, which keeps restocking the agent's
+slider beside Play makes it faster, and the box next to the slider takes a typed speed. The Food cheat, which keeps restocking the agent's
 food row, is on from the start.
 
 The page opens in **agent view**, which describes the grid in the
