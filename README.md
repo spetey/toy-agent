@@ -58,7 +58,9 @@ briefly:
    substrates allow irreversible operations such as overwriting a cell.
    Landauer showed that erasing a bit costs at least $kT \ln 2$ of
    energy, so a substrate with free erasure is quietly supplying its
-   creatures with unlimited free energy. Self-repair and
+   creatures with unlimited free energy. A rule that can forget is an
+   unlimited entropy sink, so low-entropy states are attractors: order
+   comes for free. Self-repair and
    self-reproduction, the central achievements of a living thing, are
    exactly the operations that need erasure. Terrence Deacon makes
    this complaint in *Incomplete Nature*:
@@ -483,9 +485,14 @@ at Steve's direction.
 **Funding.** Steve's work on this project was supported by a grant
 from Coefficient Giving.
 
-**Talk.** Steve presented the project at the Symposium on Algorithmic
+**Talks.** Steve presented the project at the Symposium on Algorithmic
 Information Theory and Machine Learning (Oxford, July 2026):
-[video](https://youtu.be/Cijrj3PWgG4).
+[video](https://youtu.be/Cijrj3PWgG4). And at Google's Paradigms of
+Intelligence seminar (December 2026):
+[slides](https://spetey.github.io/toy-agent/talks/reversible-alife-paradigms-slides.html),
+which run the agent inside two of the slides (arrow keys move, `g`
+lists the slides). The drawings on the
+[project page](https://spetey.github.io/toy-agent/) are from that talk.
 
 Works the project leans on:
 

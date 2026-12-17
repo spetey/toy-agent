@@ -179,6 +179,25 @@ fb2d is a 2D reversible esoteric language where:
   it in step with `README.md`** whenever the README's claims or numbers
   change. `.nojekyll` (empty) makes Pages serve the files as they are;
   it must not exist without `index.html`, or the site root is a 404.
+  The figures in "Why build this" (five steps: crystal / whirlpool /
+  cell, Game of Life's three pasts, the paid-for repair, the Szilard
+  tape, the fuel row, then the loop) and in "Computational Life" (two
+  charts, XOR copy) are inline SVGs pasted from the talk slides
+  (2026-12-17). They keep the slides' class names; the `.fig` rules
+  recolour them to the workbench's convention (blue zeros, orange
+  food, red errors and garbage). Each is one long line under a comment
+  naming it.
+- **`talks/reversible-alife-paradigms-slides.html`** — Steve's slides
+  for Google's Paradigms of Intelligence seminar (2026-12-16), one
+  self-contained page (keys in its header comment), linked from the
+  landing page and the README. Its two demo slides load `../fb2d.html`
+  with `?load=factorial` and `?load=agent-v1-narrow-w46`, so those
+  example names and the page's place one folder below the workbench
+  must stay. It calls the agent "the Logotroph". Steve's own copy
+  lives outside the repository and points at the site's URL instead.
+  The email address on the last slide is written by the page's script
+  (element `mailto`) so the source does not hold it as one string;
+  keep email addresses out of the repository's files in plain text.
 - **`fb2d_server.py`**, **`fb2d_gui.html`** — The older server-backed
   GUI (Flask, port 5001). Same grid drawing, no agent view, lists
   every file in `programs/`. Kept working; `test_fb2d_html.py` uses the
